@@ -1,0 +1,10 @@
+[
+  {
+    "id": "fin_01",
+    "name": "Tombstone Piledriver",
+    "character": "char_01",
+    "damage": 10,
+    "target": "head",
+    "image": "assets/images/finishers/tombstone.png"
+  }
+]
