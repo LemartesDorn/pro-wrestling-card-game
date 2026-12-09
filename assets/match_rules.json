@@ -1,0 +1,8 @@
+[
+  {
+    "id": "rule_01",
+    "name": "Extreme Rules",
+    "effect": "allow_hardcore_without_disqualification",
+    "image": "assets/images/rules/extreme.png"
+  }
+]
