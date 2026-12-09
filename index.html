@@ -4,9 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pro Wrestling Card Game</title>
-    <!-- Подключаем Phaser 3 и PeerJS через бесплатные CDN -->
-    <script src="https://jsdelivr.net"></script>
-    <script src="https://jsdelivr.net"></script>
     <style>
         body {
             margin: 0;
@@ -25,7 +22,12 @@
 </head>
 <body>
     <div id="game-container"></div>
-    <!-- Основной скрипт игры -->
-    <script src="src/game.js"></script>
+
+    <!-- Загружаем библиотеки ПЕРЕД основным кодом -->
+    <script src="https://jsdelivr.net"></script>
+    <script src="https://jsdelivr.net"></script>
+    
+    <!-- Основной скрипт игры запускается строго после библиотек -->
+    <script src="src/game.js" defer></script>
 </body>
 </html>
