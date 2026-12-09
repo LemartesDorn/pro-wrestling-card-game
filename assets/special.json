@@ -1,0 +1,9 @@
+[
+  {
+    "id": "spec_01",
+    "name": "Manager Distraction",
+    "type": "action",
+    "effect": "skip_opponent_turn",
+    "image": "assets/images/special/distraction.png"
+  }
+]
