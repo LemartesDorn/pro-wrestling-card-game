@@ -1,0 +1,11 @@
+[
+  {
+    "id": "bmf_01",
+    "name": "Superplex off the Cage",
+    "damage": 15,
+    "target": "back",
+    "condition": "require_hardcore_played",
+    "condition_value": 1,
+    "image": "assets/images/bmf/superplex.png"
+  }
+]
