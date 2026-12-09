@@ -1,0 +1,10 @@
+[
+  {
+    "id": "move_01",
+    "name": "Chop",
+    "style": "striker",
+    "damage": 2,
+    "target": "chest",
+    "image": "assets/images/moves/chop.png"
+  }
+]
