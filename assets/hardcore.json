@@ -1,0 +1,11 @@
+[
+  {
+    "id": "hard_01",
+    "name": "Steel Chair Shot",
+    "type": "weapon",
+    "damage": 5,
+    "target": "head",
+    "effect": "opponent_discard_1",
+    "image": "assets/images/hardcore/chair.png"
+  }
+]
