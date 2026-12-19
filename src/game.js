@@ -1,6 +1,11 @@
 let gameDatabase = {};
 let turnTextObj = null;
 
+// Счетчик и группа визуальных рубашек карт соперника
+let opponentHandCount = 2; // На старте у игрока 1 прием + 1 финишёр (или 2 карты в руке для теста)
+let opponentHandGroup = null;
+let opponentCountText = null;
+
 let playerState = {
     name: 'Игрок 1', style: 'Striker', totalHp: 100,
     parts: { head: 10, body: 20, arms: 10, legs: 10 },
@@ -43,13 +48,13 @@ function create() {
         special: scene.cache.json.get('special') || []
     };
 
-    // Зоны стола
+    // Игровые зоны
     const ringZone = createZone(scene, 512, 370, 480, 210, 0x3a3a43, 'РИНГ (ЗОНА ПРИЕМОВ)');
     const effectsZone = createZone(scene, 140, 370, 180, 210, 0x2b4c3f, 'ДЕЙСТВУЮЩИЕ\nЭФФЕКТЫ');
     createZone(scene, 845, 305, 105, 130, 0x5c2525, 'КОЛОДА\nПРИЕМОВ');
     createZone(scene, 960, 305, 105, 130, 0x25465c, 'ХАРДКОР\nКОЛОДА');
     const discardZone = createZone(scene, 902, 460, 120, 130, 0x424242, 'ОБЩИЙ СБРОС');
-    createZone(scene, 512, 125, 680, 85, 0x2b1a1a, 'РУКА СОПЕРНИКА');
+    createZone(scene, 512, 125, 680, 85, 0x2b1a1a, '');
     createZone(scene, 535, 690, 520, 130, 0x25252b, 'ТВОЯ РУКА');
     createZone(scene, 140, 690, 230, 130, 0x3d2352, '');
 
@@ -62,14 +67,17 @@ function create() {
 
     // Финишёр и слот Big Match Finisher
     const finData = gameDatabase.finishers[0] || { name: 'Личный Финишёр', damage: 10, target: 'head' };
-    createCardVisual(scene, 85, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
+    const finCard = createCardVisual(scene, 85, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
+    finCard.isFromHand = false; // Финишёр лежит в отдельном слоте, не в руке
+
     createZone(scene, 195, 690, 95, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
 
     // Кнопки управления
     createButton(scene, 910, 650, 180, 42, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
         if (!isMyTurn) return showNotification(scene, 'Сейчас не твой ход!');
         const hCard = gameDatabase.hardcore[0] || { name: 'Hardcore Card', damage: 5, target: 'head' };
-        createCardVisual(scene, 680, 690, { ...hCard, cardCategory: 'Hardcore', color: 0xe63946 }, true);
+        const cardObj = createCardVisual(scene, 680, 690, { ...hCard, cardCategory: 'Hardcore', color: 0xe63946 }, true);
+        cardObj.isFromHand = true;
         showNotification(scene, 'Взята карта из Хардкора!');
         sendNetworkData({ type: 'DRAW_HARDCORE' });
     });
@@ -82,13 +90,21 @@ function create() {
         sendNetworkData({ type: 'END_TURN' });
     });
 
-    // Карты соперника и игрока
-    for (let i = 0; i < 4; i++) createOpponentCard(scene, 330 + (i * 120), 125);
+    // Динамическая отрисовка руки соперника
+    opponentHandGroup = scene.add.group();
+    opponentCountText = scene.add.text(895, 125, '', { fontSize: '15px', fill: '#ff6b6b', fontStyle: 'bold' }).setOrigin(0.5);
+    renderOpponentHand();
 
-    const startCard = gameDatabase.moves[0] || { name: 'Базовый прием', damage: 3, target: 'body' };
-    createCardVisual(scene, 360, 690, { ...startCard, cardCategory: 'Move', color: 0xc77d1e }, true);
+    // Стартовые карты в руке игрока (2 штуки для наглядности синхронизации)
+    const startCard1 = gameDatabase.moves[0] || { name: 'Базовый прием 1', damage: 3, target: 'body' };
+    const startCard2 = gameDatabase.moves[1] || { name: 'Базовый прием 2', damage: 4, target: 'head' };
+    
+    [startCard1, startCard2].forEach((cData, idx) => {
+        const cardObj = createCardVisual(scene, 360 + (idx * 115), 690, { ...cData, cardCategory: 'Move', color: 0xc77d1e }, true);
+        cardObj.isFromHand = true;
+    });
 
-    // Drag and Drop
+    // Перетаскивание и синхронизация всех зон
     scene.input.on('drag', (pointer, obj, dragX, dragY) => {
         if (!isMyTurn) return;
         obj.x = dragX; obj.y = dragY;
@@ -97,18 +113,50 @@ function create() {
 
     scene.input.on('dragend', (pointer, obj) => {
         if (!isMyTurn) return;
+        let targetZone = null;
+
         if (Phaser.Geom.Rectangle.Contains(ringZone.getBounds(), obj.x, obj.y)) {
             obj.x = ringZone.x; obj.y = ringZone.y;
-            sendNetworkData({ type: 'PLAY_CARD', zone: 'ring', cardData: obj.cardData });
+            targetZone = 'ring';
         } else if (Phaser.Geom.Rectangle.Contains(effectsZone.getBounds(), obj.x, obj.y)) {
             obj.x = effectsZone.x; obj.y = effectsZone.y;
-            sendNetworkData({ type: 'PLAY_CARD', zone: 'effects', cardData: obj.cardData });
+            targetZone = 'effects';
         } else if (Phaser.Geom.Rectangle.Contains(discardZone.getBounds(), obj.x, obj.y)) {
             obj.x = discardZone.x; obj.y = discardZone.y;
+            targetZone = 'discard';
+        }
+
+        if (targetZone) {
+            sendNetworkData({ 
+                type: 'PLAY_CARD', 
+                zone: targetZone, 
+                cardData: obj.cardData,
+                fromHand: obj.isFromHand 
+            });
+            obj.isFromHand = false; // Карта уже на столе, повторный сдвиг не убавит руку
         } else {
             scene.tweens.add({ targets: obj, x: obj.input.dragStartX, y: obj.input.dragStartY, duration: 200 });
         }
     });
+}
+
+// Обновление количества закрытых карт соперника
+function updateOpponentHandCount(delta) {
+    opponentHandCount = Math.max(0, opponentHandCount + delta);
+    renderOpponentHand();
+}
+
+function renderOpponentHand() {
+    if (!gameScene || !opponentHandGroup) return;
+    opponentHandGroup.clear(true, true);
+    opponentCountText.setText(`Карт: ${opponentHandCount}`);
+
+    for (let i = 0; i < opponentHandCount; i++) {
+        const x = 250 + (i * 85);
+        const bg = gameScene.add.graphics().fillStyle(0x800808, 1).lineStyle(2, 0xd4af37, 1).fillRoundedRect(-32, -42, 64, 84, 5).strokeRoundedRect(-32, -42, 64, 84, 5);
+        const card = gameScene.add.container(x, 125).add(bg);
+        opponentHandGroup.add(card);
+    }
 }
 
 function updateTurnIndicator() {
@@ -138,12 +186,8 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     const type = scene.add.text(0, 46, `${data.cardCategory || ''}`, { fontSize: '10px', fill: '#ddd' }).setOrigin(0.5);
     c.add([bg, title, stats, type]);
     if (isDraggable) { c.setInteractive({ useHandCursor: true }); scene.input.setDraggable(c); }
+    scene.children.bringToTop(c);
     return c;
-}
-
-function createOpponentCard(scene, x, y) {
-    const bg = scene.add.graphics().fillStyle(0x800808, 1).lineStyle(2, 0xd4af37, 1).fillRoundedRect(-35, -45, 70, 90, 5).strokeRoundedRect(-35, -45, 70, 90, 5);
-    return scene.add.container(x, y).add(bg);
 }
 
 function createZone(scene, x, y, w, h, color, title) {
