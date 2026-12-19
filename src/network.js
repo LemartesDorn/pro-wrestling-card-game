@@ -5,7 +5,10 @@ let gameScene = null;
 
 const stunHost = ['stun', 'l', 'google', 'com'].join('.');
 const rtcConfig = {
-    iceServers: [{ urls: 'stun:' + stunHost + ':19302' }]
+    iceServers: [
+        { urls: 'stun:' + stunHost + ':19302' },
+        { urls: 'stun:https://google.com' }
+    ]
 };
 
 function copyTextToClipboard(elementId, btnElement) {
@@ -22,10 +25,28 @@ function copyTextToClipboard(elementId, btnElement) {
     });
 }
 
+// Надежная функция ожидания сбора сетевых маршрутов WebRTC
+function waitForIceGathering(peerConnection) {
+    return new Promise((resolve) => {
+        if (peerConnection.iceGatheringState === 'complete') {
+            resolve();
+            return;
+        }
+        const checkState = () => {
+            if (peerConnection.iceGatheringState === 'complete') {
+                peerConnection.removeEventListener('icegatheringstatechange', checkState);
+                resolve();
+            }
+        };
+        peerConnection.addEventListener('icegatheringstatechange', checkState);
+        // Страховка на 3 секунды, если один из STUN-серверов задумается
+        setTimeout(resolve, 3000);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const statusMsg = document.getElementById('status-msg');
 
-    // Кнопки быстрого копирования
     document.getElementById('btn-copy-offer').addEventListener('click', (e) => {
         copyTextToClipboard('host-offer-out', e.target);
     });
@@ -36,28 +57,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- ЛОГИКА ХОСТА ---
     document.getElementById('btn-create-room').addEventListener('click', async () => {
         try {
-            statusMsg.innerText = 'Генерация кода приглашения...';
+            statusMsg.innerText = 'Сбор сетевых маршрутов (до 3 сек)...';
             isMyTurn = true;
+            if (pc) pc.close();
+            
             pc = new RTCPeerConnection(rtcConfig);
             dataChannel = pc.createDataChannel('wrestling');
-            setupChannelHandlers();
-
-            let isCodeGenerated = false;
-            const finalizeOffer = () => {
-                if (isCodeGenerated || !pc.localDescription) return;
-                isCodeGenerated = true;
-                document.getElementById('host-offer-out').value = btoa(JSON.stringify(pc.localDescription));
-                document.getElementById('host-answer-block').style.display = 'block';
-                statusMsg.innerText = 'Нажми «Копировать» и отправь код другу!';
-            };
-
-            pc.onicecandidate = (e) => { if (!e.candidate) finalizeOffer(); };
+            setupChannelHandlers(statusMsg);
 
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
-            setTimeout(finalizeOffer, 1500);
+            await waitForIceGathering(pc);
+
+            document.getElementById('host-offer-out').value = btoa(JSON.stringify(pc.localDescription));
+            document.getElementById('host-answer-block').style.display = 'block';
+            statusMsg.innerText = 'Код готов! Нажми «Копировать» и отправь другу.';
         } catch (err) {
-            statusMsg.innerText = 'Ошибка: ' + err.message;
+            statusMsg.innerText = 'Ошибка создания: ' + err.message;
         }
     });
 
@@ -65,9 +81,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const answerCode = document.getElementById('host-answer-in').value.trim();
         if (!answerCode) return statusMsg.innerText = 'Вставь ответный код друга!';
         try {
-            await pc.setRemoteDescription(JSON.parse(atob(answerCode)));
+            statusMsg.innerText = 'Установка прямого P2P-соединения...';
+            const answerDesc = JSON.parse(atob(answerCode));
+            await pc.setRemoteDescription(new RTCSessionDescription(answerDesc));
         } catch (err) {
-            statusMsg.innerText = 'Неверный формат кода!';
+            statusMsg.innerText = 'Ошибка кода ответа: ' + err.message;
         }
     });
 
@@ -75,38 +93,38 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-guest-join').addEventListener('click', async () => {
         const offerCode = document.getElementById('guest-offer-in').value.trim();
         if (!offerCode) return statusMsg.innerText = 'Вставь код от Хоста!';
-        statusMsg.innerText = 'Генерация ответа...';
+        statusMsg.innerText = 'Обработка приглашения (до 3 сек)...';
 
         try {
             isMyTurn = false;
+            if (pc) pc.close();
+
             pc = new RTCPeerConnection(rtcConfig);
             pc.ondatachannel = (e) => {
                 dataChannel = e.channel;
-                setupChannelHandlers();
+                setupChannelHandlers(statusMsg);
             };
 
-            let isAnswerGenerated = false;
-            const finalizeAnswer = () => {
-                if (isAnswerGenerated || !pc.localDescription) return;
-                isAnswerGenerated = true;
-                document.getElementById('guest-answer-block').style.display = 'flex';
-                document.getElementById('guest-answer-out').value = btoa(JSON.stringify(pc.localDescription));
-                statusMsg.innerText = 'Нажми «Копировать» и отправь ответ Хосту!';
-            };
-
-            pc.onicecandidate = (e) => { if (!e.candidate) finalizeAnswer(); };
-
-            await pc.setRemoteDescription(JSON.parse(atob(offerCode)));
+            const offerDesc = JSON.parse(atob(offerCode));
+            await pc.setRemoteDescription(new RTCSessionDescription(offerDesc));
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
-            setTimeout(finalizeAnswer, 1500);
+            await waitForIceGathering(pc);
+
+            document.getElementById('guest-answer-block').style.display = 'flex';
+            document.getElementById('guest-answer-out').value = btoa(JSON.stringify(pc.localDescription));
+            statusMsg.innerText = 'Ответ готов! Нажми «Копировать» и отправь Хосту.';
         } catch (err) {
-            statusMsg.innerText = 'Ошибка чтения кода: ' + err.message;
+            statusMsg.innerText = 'Ошибка кода приглашения: ' + err.message;
         }
     });
 });
 
-function setupChannelHandlers() {
+function setupChannelHandlers(statusMsg) {
+    pc.oniceconnectionstatechange = () => {
+        if (statusMsg) statusMsg.innerText = 'Статус P2P: ' + pc.iceConnectionState;
+    };
+
     dataChannel.onopen = () => launchPhaserScene();
 
     dataChannel.onmessage = (event) => {
