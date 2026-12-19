@@ -84,17 +84,31 @@
 </head>
 <body>
 
-    <!-- Экран подключения игроков -->
+    <!-- Экран подключения (Чистый WebRTC без серверов) -->
     <div id="lobby-overlay">
-        <div class="lobby-box">
+        <div class="lobby-box" style="max-width: 480px;">
             <h1>Wrestling Card Game</h1>
-            <button id="btn-create-room" class="btn btn-host">Создать матч (Хост)</button>
-            <div style="margin: 15px 0; color: #718096;">— ИЛИ —</div>
-            <input type="text" id="room-id-input" placeholder="Введи ID комнаты друга...">
-            <button id="btn-join-room" class="btn">Подключиться к матчу</button>
+            
+            <!-- Секция Хоста -->
+            <button id="btn-create-room" class="btn btn-host">1. Создать матч (Хост)</button>
+            <textarea id="host-offer-out" rows="2" readonly placeholder="Тут появится твой код приглашения для друга..." style="width:95%; margin-top:8px; background:#121216; color:#00ffcc; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
+            
+            <div id="host-answer-block" style="display:none; margin-top:10px;">
+                <textarea id="host-answer-in" rows="2" placeholder="Вставь сюда ответный код от друга..." style="width:95%; background:#121216; color:#fff; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
+                <button id="btn-host-connect" class="btn" style="background:#2e7d32;">2. Начать матч!</button>
+            </div>
+
+            <div style="margin: 15px 0; color: #718096;">— ИЛИ (ЕСЛИ ТЕБЯ ПРИГЛАСИЛИ) —</div>
+
+            <!-- Секция Гостя -->
+            <textarea id="guest-offer-in" rows="2" placeholder="Вставь код приглашения от Хоста..." style="width:95%; background:#121216; color:#fff; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
+            <button id="btn-guest-join" class="btn">Получить ответный код</button>
+            <textarea id="guest-answer-out" rows="2" readonly placeholder="Скопируй этот ответ и отправь Хосту..." style="display:none; width:95%; margin-top:8px; background:#121216; color:#00ffcc; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
+
             <div id="status-msg"></div>
         </div>
     </div>
+
 
     <div id="game-container"></div>
 
