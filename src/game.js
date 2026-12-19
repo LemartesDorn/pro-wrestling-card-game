@@ -43,7 +43,6 @@ function create() {
     ringCards = [];
     discardPileData = [];
 
-    // Отключаем стандартное контекстное меню браузера, чтобы работал правый клик по картам
     scene.input.mouse.disableContextMenu();
 
     gameDatabase = {
@@ -72,10 +71,10 @@ function create() {
         if (pointer.leftButtonDown()) openDiscardViewer(scene);
     });
 
-    // Зоны рук и финишёров
+    // Зоны рук и выровненная зона финишёров
     createZone(scene, 565, 125, 620, 85, 0x2b1a1a, '');
-    createZone(scene, 575, 690, 450, 130, 0x25252b, 'ТВОЯ РУКА');
-    createZone(scene, 230, 690, 215, 130, 0x3d2352, '');
+    createZone(scene, 545, 690, 500, 130, 0x25252b, 'ТВОЯ РУКА');
+    createZone(scene, 162, 690, 215, 130, 0x3d2352, '');
 
     // Карты персонажей: Противник НАД эффектами, Игрок ПОД эффектами
     const oppChar = gameDatabase.characters[1] || gameDatabase.characters[0] || { name: 'Рестлер 2', style: 'Luchador' };
@@ -84,25 +83,25 @@ function create() {
     createCardVisual(scene, 110, 125, { ...oppChar, cardCategory: 'Character', color: 0x1b4965 }, false);
     createCardVisual(scene, 110, 560, { ...myChar, cardCategory: 'Character', color: 0x1b4965 }, false);
 
-    // Панели состояния (сдвинуты правее, чтобы не перекрывать карты персонажей)
+    // Панели состояния
     createStatusPanel(scene, 565, 38, opponentState);
     createStatusPanel(scene, 565, 550, playerState);
 
     turnTextObj = scene.add.text(110, 222, '', { fontSize: '14px', fontStyle: 'bold', padding: { x: 8, y: 5 }, backgroundColor: '#111' }).setOrigin(0.5);
     updateTurnIndicator();
 
-    // Финишёр и слот Big Match Finisher (правее карты твоего персонажа)
+    // Личный Финишёр строго под картой персонажа (x: 110) и Big Match Finisher справа от него (x: 215)
     const finData = gameDatabase.finishers[0] || { name: 'Личный Финишёр', damage: 10, target: 'head' };
-    const finCard = createCardVisual(scene, 178, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
+    const finCard = createCardVisual(scene, 110, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
     finCard.isFromHand = false;
 
-    createZone(scene, 282, 690, 92, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
+    createZone(scene, 215, 690, 92, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
 
     // Кнопки управления
     createButton(scene, 910, 650, 180, 42, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
         if (!isMyTurn) return showNotification(scene, 'Сейчас не твой ход!');
         const hCard = gameDatabase.hardcore[0] || { name: 'Hardcore Card', damage: 5, target: 'head' };
-        const cardObj = createCardVisual(scene, 710, 690, { ...hCard, cardCategory: 'Hardcore', color: 0xe63946 }, true);
+        const cardObj = createCardVisual(scene, 680, 690, { ...hCard, cardCategory: 'Hardcore', color: 0xe63946 }, true);
         cardObj.isFromHand = true;
         showNotification(scene, 'Взята карта из Хардкора!');
         sendNetworkData({ type: 'DRAW_HARDCORE' });
@@ -126,7 +125,7 @@ function create() {
     const startCard2 = gameDatabase.moves[1] || { name: 'Базовый прием 2', damage: 4, target: 'head' };
     
     [startCard1, startCard2].forEach((cData, idx) => {
-        const cardObj = createCardVisual(scene, 420 + (idx * 115), 690, { ...cData, cardCategory: 'Move', color: 0xc77d1e }, true);
+        const cardObj = createCardVisual(scene, 370 + (idx * 115), 690, { ...cData, cardCategory: 'Move', color: 0xc77d1e }, true);
         cardObj.isFromHand = true;
     });
 
@@ -194,4 +193,3 @@ function renderOpponentHand() {
         opponentHandGroup.add(gameScene.add.container(x, 125).add(bg));
     }
 }
-
