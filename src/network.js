@@ -25,7 +25,7 @@ function pasteTextFromClipboard(elementId, statusMsg) {
         document.getElementById(elementId).value = text;
         if (statusMsg) statusMsg.innerText = 'Код вставлен из буфера!';
     }).catch(() => {
-        if (statusMsg) statusMsg.innerText = 'Разреши браузеру доступ к буферу или вставь через Ctrl+V';
+        if (statusMsg) statusMsg.innerText = 'Разреши доступ к буферу или вставь через Ctrl+V';
     });
 }
 
@@ -57,13 +57,11 @@ function safeLaunchGame(statusMsg) {
 document.addEventListener('DOMContentLoaded', () => {
     const statusMsg = document.getElementById('status-msg');
 
-    // Кнопки Копировать / Вставить
     document.getElementById('btn-copy-offer').addEventListener('click', (e) => copyTextToClipboard('host-offer-out', e.target));
     document.getElementById('btn-copy-answer').addEventListener('click', (e) => copyTextToClipboard('guest-answer-out', e.target));
     document.getElementById('btn-paste-answer').addEventListener('click', () => pasteTextFromClipboard('host-answer-in', statusMsg));
     document.getElementById('btn-paste-offer').addEventListener('click', () => pasteTextFromClipboard('guest-offer-in', statusMsg));
 
-    // --- ЛОГИКА ХОСТА ---
     document.getElementById('btn-create-room').addEventListener('click', async () => {
         try {
             statusMsg.innerText = 'Сбор сетевых маршрутов (до 3 сек)...';
@@ -99,7 +97,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // --- ЛОГИКА ГОСТЯ ---
     document.getElementById('btn-guest-join').addEventListener('click', async () => {
         const offerCode = document.getElementById('guest-offer-in').value.trim();
         if (!offerCode) return statusMsg.innerText = 'Вставь код от Хоста!';
@@ -150,15 +147,14 @@ function setupChannelHandlers(statusMsg) {
         if (!gameScene) return;
 
         if (data.type === 'PLAY_CARD') {
-            let targetX = 512, targetY = 370;
-            if (data.zone === 'effects') { targetX = 140; targetY = 370; }
-            if (data.zone === 'discard') { targetX = 902; targetY = 460; }
-            createCardVisual(gameScene, targetX, targetY, data.cardData, false);
+            const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
+            addCardToRing(cardObj);
             if (data.fromHand) updateOpponentHandCount(-1);
         } else if (data.type === 'DRAW_HARDCORE') {
             updateOpponentHandCount(1);
             showNotification(gameScene, 'Соперник взял карту из Хардкора!');
         } else if (data.type === 'END_TURN') {
+            clearRingToDiscard();
             isMyTurn = true;
             updateTurnIndicator();
             showNotification(gameScene, 'ТВОЙ ХОД!');
