@@ -107,7 +107,8 @@ function create() {
     // Перетаскивание и синхронизация всех зон
     scene.input.on('drag', (pointer, obj, dragX, dragY) => {
         if (!isMyTurn) return;
-        obj.x = dragX; obj.y = dragY;
+        obj.x = dragX; 
+        obj.y = dragY;
         scene.children.bringToTop(obj);
     });
 
@@ -115,14 +116,18 @@ function create() {
         if (!isMyTurn) return;
         let targetZone = null;
 
-        if (Phaser.Geom.Rectangle.Contains(ringZone.getBounds(), obj.x, obj.y)) {
-            obj.x = ringZone.x; obj.y = ringZone.y;
+        // Исправлено: передаем сам объект зоны без .getBounds()
+        if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
+            obj.x = ringZone.centerX; 
+            obj.y = ringZone.centerY;
             targetZone = 'ring';
-        } else if (Phaser.Geom.Rectangle.Contains(effectsZone.getBounds(), obj.x, obj.y)) {
-            obj.x = effectsZone.x; obj.y = effectsZone.y;
+        } else if (Phaser.Geom.Rectangle.Contains(effectsZone, obj.x, obj.y)) {
+            obj.x = effectsZone.centerX; 
+            obj.y = effectsZone.centerY;
             targetZone = 'effects';
-        } else if (Phaser.Geom.Rectangle.Contains(discardZone.getBounds(), obj.x, obj.y)) {
-            obj.x = discardZone.x; obj.y = discardZone.y;
+        } else if (Phaser.Geom.Rectangle.Contains(discardZone, obj.x, obj.y)) {
+            obj.x = discardZone.centerX; 
+            obj.y = discardZone.centerY;
             targetZone = 'discard';
         }
 
@@ -133,12 +138,12 @@ function create() {
                 cardData: obj.cardData,
                 fromHand: obj.isFromHand 
             });
-            obj.isFromHand = false; // Карта уже на столе, повторный сдвиг не убавит руку
+            obj.isFromHand = false; 
         } else {
             scene.tweens.add({ targets: obj, x: obj.input.dragStartX, y: obj.input.dragStartY, duration: 200 });
         }
     });
-}
+
 
 // Обновление количества закрытых карт соперника
 function updateOpponentHandCount(delta) {
