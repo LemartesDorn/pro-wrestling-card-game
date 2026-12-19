@@ -1,8 +1,7 @@
 let gameDatabase = {};
 let turnTextObj = null;
 
-// Счетчик и группа визуальных рубашек карт соперника
-let opponentHandCount = 2; // На старте у игрока 1 прием + 1 финишёр (или 2 карты в руке для теста)
+let opponentHandCount = 2;
 let opponentHandGroup = null;
 let opponentCountText = null;
 
@@ -48,7 +47,6 @@ function create() {
         special: scene.cache.json.get('special') || []
     };
 
-    // Игровые зоны
     const ringZone = createZone(scene, 512, 370, 480, 210, 0x3a3a43, 'РИНГ (ЗОНА ПРИЕМОВ)');
     const effectsZone = createZone(scene, 140, 370, 180, 210, 0x2b4c3f, 'ДЕЙСТВУЮЩИЕ\nЭФФЕКТЫ');
     createZone(scene, 845, 305, 105, 130, 0x5c2525, 'КОЛОДА\nПРИЕМОВ');
@@ -58,21 +56,18 @@ function create() {
     createZone(scene, 535, 690, 520, 130, 0x25252b, 'ТВОЯ РУКА');
     createZone(scene, 140, 690, 230, 130, 0x3d2352, '');
 
-    // Панели состояния и индикатор хода
     createStatusPanel(scene, 512, 38, opponentState);
     createStatusPanel(scene, 512, 550, playerState);
 
     turnTextObj = scene.add.text(140, 220, '', { fontSize: '16px', fontStyle: 'bold', padding: { x: 10, y: 6 }, backgroundColor: '#111' }).setOrigin(0.5);
     updateTurnIndicator();
 
-    // Финишёр и слот Big Match Finisher
     const finData = gameDatabase.finishers[0] || { name: 'Личный Финишёр', damage: 10, target: 'head' };
     const finCard = createCardVisual(scene, 85, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
-    finCard.isFromHand = false; // Финишёр лежит в отдельном слоте, не в руке
+    finCard.isFromHand = false;
 
     createZone(scene, 195, 690, 95, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
 
-    // Кнопки управления
     createButton(scene, 910, 650, 180, 42, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
         if (!isMyTurn) return showNotification(scene, 'Сейчас не твой ход!');
         const hCard = gameDatabase.hardcore[0] || { name: 'Hardcore Card', damage: 5, target: 'head' };
@@ -90,12 +85,10 @@ function create() {
         sendNetworkData({ type: 'END_TURN' });
     });
 
-    // Динамическая отрисовка руки соперника
     opponentHandGroup = scene.add.group();
     opponentCountText = scene.add.text(895, 125, '', { fontSize: '15px', fill: '#ff6b6b', fontStyle: 'bold' }).setOrigin(0.5);
     renderOpponentHand();
 
-    // Стартовые карты в руке игрока (2 штуки для наглядности синхронизации)
     const startCard1 = gameDatabase.moves[0] || { name: 'Базовый прием 1', damage: 3, target: 'body' };
     const startCard2 = gameDatabase.moves[1] || { name: 'Базовый прием 2', damage: 4, target: 'head' };
     
@@ -104,11 +97,9 @@ function create() {
         cardObj.isFromHand = true;
     });
 
-    // Перетаскивание и синхронизация всех зон
     scene.input.on('drag', (pointer, obj, dragX, dragY) => {
         if (!isMyTurn) return;
-        obj.x = dragX; 
-        obj.y = dragY;
+        obj.x = dragX; obj.y = dragY;
         scene.children.bringToTop(obj);
     });
 
@@ -116,18 +107,14 @@ function create() {
         if (!isMyTurn) return;
         let targetZone = null;
 
-        // Исправлено: передаем сам объект зоны без .getBounds()
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
-            obj.x = ringZone.centerX; 
-            obj.y = ringZone.centerY;
+            obj.x = ringZone.centerX; obj.y = ringZone.centerY;
             targetZone = 'ring';
         } else if (Phaser.Geom.Rectangle.Contains(effectsZone, obj.x, obj.y)) {
-            obj.x = effectsZone.centerX; 
-            obj.y = effectsZone.centerY;
+            obj.x = effectsZone.centerX; obj.y = effectsZone.centerY;
             targetZone = 'effects';
         } else if (Phaser.Geom.Rectangle.Contains(discardZone, obj.x, obj.y)) {
-            obj.x = discardZone.centerX; 
-            obj.y = discardZone.centerY;
+            obj.x = discardZone.centerX; obj.y = discardZone.centerY;
             targetZone = 'discard';
         }
 
@@ -138,14 +125,13 @@ function create() {
                 cardData: obj.cardData,
                 fromHand: obj.isFromHand 
             });
-            obj.isFromHand = false; 
+            obj.isFromHand = false;
         } else {
             scene.tweens.add({ targets: obj, x: obj.input.dragStartX, y: obj.input.dragStartY, duration: 200 });
         }
     });
+}
 
-
-// Обновление количества закрытых карт соперника
 function updateOpponentHandCount(delta) {
     opponentHandCount = Math.max(0, opponentHandCount + delta);
     renderOpponentHand();
