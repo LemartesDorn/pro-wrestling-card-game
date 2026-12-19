@@ -1,74 +1,91 @@
-let peer = null;
-let conn = null;
+let pc = null;
+let dataChannel = null;
 let isMyTurn = false;
 let gameScene = null;
 
-// Конфигурация с надежными STUN-серверами Google для обхода блокировок и NAT
-const peerConfig = {
-    debug: 2,
-    config: {
-        iceServers: [
-            { urls: 'stun:https://google.com' },
-            { urls: 'stun:https://google.com' },
-            { urls: 'stun:https://google.com' }
-        ]
-    }
+// Используем стандартный публичный STUN от Google для определения сетевого маршрута
+const rtcConfig = {
+    iceServers: [{ urls: 'stun:https://google.com' }]
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    const btnCreate = document.getElementById('btn-create-room');
-    const btnJoin = document.getElementById('btn-join-room');
-    const roomInput = document.getElementById('room-id-input');
     const statusMsg = document.getElementById('status-msg');
 
-    btnCreate.addEventListener('click', () => {
-        const shortId = 'wrestle-' + Math.floor(1000 + Math.random() * 9000);
-        statusMsg.innerText = 'Создание комнаты...';
-        peer = new Peer(shortId, peerConfig);
-        
-        peer.on('open', (id) => {
-            statusMsg.innerHTML = `ID комнаты: <b style="font-size:18px; color:#fff;">${id}</b><br>Ждем подключения друга...`;
-            btnCreate.disabled = true;
-        });
+    // --- ЛОГИКА ХОСТА ---
+    document.getElementById('btn-create-room').addEventListener('click', async () => {
+        statusMsg.innerText = 'Генерация кода приглашения...';
+        pc = new RTCPeerConnection(rtcConfig);
+        dataChannel = pc.createDataChannel('wrestling');
+        setupChannelHandlers();
 
-        peer.on('connection', (connection) => {
-            conn = connection;
-            isMyTurn = true;
-            setupNetworkHandlers();
-            launchPhaserScene();
-        });
+        pc.onicecandidate = (e) => {
+            if (!e.candidate) {
+                const code = btoa(JSON.stringify(pc.localDescription));
+                document.getElementById('host-offer-out').value = code;
+                document.getElementById('host-answer-block').style.display = 'block';
+                statusMsg.innerText = 'Скопируй верхний код и отправь другу!';
+            }
+        };
 
-        peer.on('error', (err) => { 
-            statusMsg.innerText = 'Ошибка: ' + err.type + ' (пробуй другой сервер)'; 
-            console.error(err);
-        });
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
     });
 
-    btnJoin.addEventListener('click', () => {
-        const targetId = roomInput.value.trim();
-        if (!targetId) return statusMsg.innerText = 'Введи ID комнаты!';
-        statusMsg.innerText = 'Подключение к ' + targetId + '...';
+    document.getElementById('btn-host-connect').addEventListener('click', async () => {
+        const answerCode = document.getElementById('host-answer-in').value.trim();
+        if (!answerCode) return statusMsg.innerText = 'Вставь ответный код друга!';
+        try {
+            const answerDesc = JSON.parse(atob(answerCode));
+            await pc.setRemoteDescription(answerDesc);
+            isMyTurn = true;
+        } catch (err) {
+            statusMsg.innerText = 'Неверный формат кода!';
+        }
+    });
 
-        peer = new Peer(peerConfig);
-        peer.on('open', () => {
-            conn = peer.connect(targetId);
-            conn.on('open', () => {
-                isMyTurn = false;
-                setupNetworkHandlers();
-                launchPhaserScene();
-            });
-        });
+    // --- ЛОГИКА ГОСТЯ ---
+    document.getElementById('btn-guest-join').addEventListener('click', async () => {
+        const offerCode = document.getElementById('guest-offer-in').value.trim();
+        if (!offerCode) return statusMsg.innerText = 'Вставь код от Хоста!';
+        statusMsg.innerText = 'Генерация ответа...';
 
-        peer.on('error', (err) => { 
-            statusMsg.innerText = 'Ошибка: ' + err.type; 
-            console.error(err);
-        });
+        try {
+            pc = new RTCPeerConnection(rtcConfig);
+            pc.ondatachannel = (e) => {
+                dataChannel = e.channel;
+                setupChannelHandlers();
+            };
+
+            pc.onicecandidate = (e) => {
+                if (!e.candidate) {
+                    const code = btoa(JSON.stringify(pc.localDescription));
+                    const outBox = document.getElementById('guest-answer-out');
+                    outBox.style.display = 'block';
+                    outBox.value = code;
+                    statusMsg.innerText = 'Отправь этот код Хосту и жди старта!';
+                }
+            };
+
+            const offerDesc = JSON.parse(atob(offerCode));
+            await pc.setRemoteDescription(offerDesc);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            isMyTurn = false;
+        } catch (err) {
+            statusMsg.innerText = 'Ошибка чтения кода приглашения!';
+        }
     });
 });
 
-function setupNetworkHandlers() {
-    conn.on('data', (data) => {
+function setupChannelHandlers() {
+    dataChannel.onopen = () => {
+        launchPhaserScene();
+    };
+
+    dataChannel.onmessage = (event) => {
+        const data = JSON.parse(event.data);
         if (!gameScene) return;
+
         if (data.type === 'PLAY_CARD') {
             const targetX = data.zone === 'ring' ? 512 : 140;
             createCardVisual(gameScene, targetX, 370, data.cardData, false);
@@ -79,10 +96,13 @@ function setupNetworkHandlers() {
             updateTurnIndicator();
             showNotification(gameScene, 'ТВОЙ ХОД!');
         }
-    });
-    conn.on('close', () => alert('Соперник отключился!'));
+    };
+
+    dataChannel.onclose = () => alert('Соперник отключился от матча!');
 }
 
 function sendNetworkData(payload) {
-    if (conn && conn.open) conn.send(payload);
+    if (dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify(payload));
+    }
 }
