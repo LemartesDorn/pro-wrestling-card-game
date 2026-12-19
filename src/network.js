@@ -7,7 +7,6 @@ const stunHost = ['stun', 'l', 'google', 'com'].join('.');
 const rtcConfig = {
     iceServers: [
         { urls: 'stun:' + stunHost + ':19302' },
-        { urls: 'stun:https://google.com' }
     ]
 };
 
