@@ -6,126 +6,87 @@
     <title>Pro Wrestling Card Game</title>
     <style>
         body {
-            margin: 0;
-            padding: 0;
-            background-color: #121216;
-            color: #fff;
+            margin: 0; padding: 0; background-color: #121216; color: #fff;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden;
         }
-        #game-container {
-            box-shadow: 0 0 25px rgba(0,0,0,0.9);
-            position: relative;
-        }
-        /* Стили для экрана подключения (Лобби) */
+        #game-container { box-shadow: 0 0 25px rgba(0,0,0,0.9); position: relative; }
         #lobby-overlay {
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(18, 18, 22, 0.95);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
             z-index: 100;
         }
         .lobby-box {
-            background: #1e1e26;
-            padding: 30px 40px;
-            border-radius: 12px;
-            border: 2px solid #d4af37;
-            text-align: center;
-            max-width: 400px;
-            width: 90%;
+            background: #1e1e26; padding: 25px 35px; border-radius: 12px;
+            border: 2px solid #d4af37; text-align: center; max-width: 500px; width: 92%;
         }
-        .lobby-box h1 {
-            margin-top: 0;
-            color: #d4af37;
-            font-size: 24px;
-            text-transform: uppercase;
-        }
+        .lobby-box h1 { margin-top: 0; color: #d4af37; font-size: 22px; text-transform: uppercase; }
         .btn {
-            background: #c77d1e;
-            color: #fff;
-            border: none;
-            padding: 12px 20px;
-            font-size: 16px;
-            font-weight: bold;
-            border-radius: 6px;
-            cursor: pointer;
-            width: 100%;
-            margin: 10px 0;
-            transition: background 0.2s;
+            background: #c77d1e; color: #fff; border: none; padding: 11px 16px;
+            font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer;
+            width: 100%; margin: 8px 0; transition: background 0.2s;
         }
         .btn:hover { background: #e08e24; }
         .btn-host { background: #2b6cb0; }
         .btn-host:hover { background: #3182ce; }
-        input[type="text"] {
-            width: calc(100% - 24px);
-            padding: 10px;
-            margin-top: 15px;
-            border-radius: 6px;
-            border: 1px solid #4a5568;
-            background: #121216;
-            color: #fff;
-            font-size: 16px;
-            text-align: center;
+        .btn-small {
+            width: auto; padding: 10px 12px; margin: 0; font-size: 13px; background: #4a5568; white-space: nowrap;
         }
-        #status-msg {
-            margin-top: 15px;
-            font-size: 14px;
-            color: #00ffcc;
-            min-height: 20px;
+        .btn-small:hover { background: #718096; }
+        .row-flex { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+        textarea {
+            flex: 1; background: #121216; color: #fff; border: 1px solid #4a5568;
+            border-radius: 6px; padding: 6px; font-size: 12px; resize: none;
         }
+        #status-msg { margin-top: 12px; font-size: 14px; color: #00ffcc; min-height: 20px; }
     </style>
 </head>
 <body>
 
-    <!-- Экран подключения (Чистый WebRTC без серверов) -->
     <div id="lobby-overlay">
-        <div class="lobby-box" style="max-width: 480px;">
+        <div class="lobby-box">
             <h1>Wrestling Card Game</h1>
             
             <!-- Секция Хоста -->
             <button id="btn-create-room" class="btn btn-host">1. Создать матч (Хост)</button>
-            <div style="display:flex; gap:6px; align-items:center; margin-top:8px;">
-                <textarea id="host-offer-out" rows="2" readonly placeholder="Тут появится код приглашения..." style="flex:1; background:#121216; color:#00ffcc; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
-                <button id="btn-copy-offer" class="btn" style="width:auto; padding:10px 12px; margin:0; font-size:13px; background:#4a5568;">Копировать</button>
+            <div class="row-flex">
+                <textarea id="host-offer-out" rows="2" readonly placeholder="Тут появится код приглашения..." style="color:#00ffcc;"></textarea>
+                <button id="btn-copy-offer" class="btn btn-small">Копировать</button>
             </div>
             
             <div id="host-answer-block" style="display:none; margin-top:10px;">
-                <textarea id="host-answer-in" rows="2" placeholder="Вставь сюда ответный код от друга..." style="width:95%; background:#121216; color:#fff; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
+                <div class="row-flex">
+                    <textarea id="host-answer-in" rows="2" placeholder="Вставь сюда ответный код от друга..."></textarea>
+                    <button id="btn-paste-answer" class="btn btn-small">Вставить</button>
+                </div>
                 <button id="btn-host-connect" class="btn" style="background:#2e7d32;">2. Начать матч!</button>
             </div>
 
-            <div style="margin: 15px 0; color: #718096;">— ИЛИ (ЕСЛИ ТЕБЯ ПРИГЛАСИЛИ) —</div>
+            <div style="margin: 15px 0; color: #718096; font-size: 13px;">— ИЛИ (ЕСЛИ ТЕБЯ ПРИГЛАСИЛИ) —</div>
 
             <!-- Секция Гостя -->
-            <textarea id="guest-offer-in" rows="2" placeholder="Вставь код приглашения от Хоста..." style="width:95%; background:#121216; color:#fff; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
+            <div class="row-flex">
+                <textarea id="guest-offer-in" rows="2" placeholder="Вставь код приглашения от Хоста..."></textarea>
+                <button id="btn-paste-offer" class="btn btn-small">Вставить</button>
+            </div>
             <button id="btn-guest-join" class="btn">Получить ответный код</button>
             
-            <div id="guest-answer-block" style="display:none; gap:6px; align-items:center; margin-top:8px;">
-                <textarea id="guest-answer-out" rows="2" readonly placeholder="Ответный код..." style="flex:1; background:#121216; color:#00ffcc; border:1px solid #4a5568; border-radius:6px; padding:6px; font-size:12px;"></textarea>
-                <button id="btn-copy-answer" class="btn" style="width:auto; padding:10px 12px; margin:0; font-size:13px; background:#4a5568;">Копировать</button>
+            <div id="guest-answer-block" class="row-flex" style="display:none;">
+                <textarea id="guest-answer-out" rows="2" readonly placeholder="Ответный код..." style="color:#00ffcc;"></textarea>
+                <button id="btn-copy-answer" class="btn btn-small">Копировать</button>
             </div>
 
             <div id="status-msg"></div>
         </div>
     </div>
-  
 
     <div id="game-container"></div>
 
-    <!-- Локальные библиотеки -->
     <script src="src/phaser.min.js"></script>
     <script src="src/peerjs.min.js"></script>
-    
-    <!-- Модуль сети и основной скрипт игры -->
     <script src="src/network.js" defer></script>
     <script src="src/game.js" defer></script>
 </body>
-
 </html>
