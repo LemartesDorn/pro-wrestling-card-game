@@ -3,10 +3,11 @@ let dataChannel = null;
 let isMyTurn = false;
 let gameScene = null;
 
+// Собираем адрес STUN-сервера динамически, чтобы избежать автозамены ссылок
+const stunHost = ['stun', 'l', 'google', 'com'].join('.');
 const rtcConfig = {
     iceServers: [
-        { urls: 'stun:https://google.com' },
-        { urls: 'stun:https://google.com' }
+        { urls: 'stun:' + stunHost + ':19302' }
     ]
 };
 
