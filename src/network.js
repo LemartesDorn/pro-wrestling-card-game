@@ -6,9 +6,7 @@ let isGameLaunched = false;
 
 const stunHost = ['stun', 'l', 'google', 'com'].join('.');
 const rtcConfig = {
-    iceServers: [
-        { urls: 'stun:' + stunHost + ':19302' }
-    ]
+    iceServers: [{ urls: 'stun:' + stunHost + ':19302' }]
 };
 
 function copyTextToClipboard(elementId, btnElement) {
@@ -18,19 +16,22 @@ function copyTextToClipboard(elementId, btnElement) {
         const oldText = btnElement.innerText;
         btnElement.innerText = 'Готово!';
         btnElement.style.background = '#2e7d32';
-        setTimeout(() => {
-            btnElement.innerText = oldText;
-            btnElement.style.background = '#4a5568';
-        }, 1500);
+        setTimeout(() => { btnElement.innerText = oldText; btnElement.style.background = '#4a5568'; }, 1500);
+    });
+}
+
+function pasteTextFromClipboard(elementId, statusMsg) {
+    navigator.clipboard.readText().then((text) => {
+        document.getElementById(elementId).value = text;
+        if (statusMsg) statusMsg.innerText = 'Код вставлен из буфера!';
+    }).catch(() => {
+        if (statusMsg) statusMsg.innerText = 'Разреши браузеру доступ к буферу или вставь через Ctrl+V';
     });
 }
 
 function waitForIceGathering(peerConnection) {
     return new Promise((resolve) => {
-        if (peerConnection.iceGatheringState === 'complete') {
-            resolve();
-            return;
-        }
+        if (peerConnection.iceGatheringState === 'complete') return resolve();
         const checkState = () => {
             if (peerConnection.iceGatheringState === 'complete') {
                 peerConnection.removeEventListener('icegatheringstatechange', checkState);
@@ -56,12 +57,11 @@ function safeLaunchGame(statusMsg) {
 document.addEventListener('DOMContentLoaded', () => {
     const statusMsg = document.getElementById('status-msg');
 
-    document.getElementById('btn-copy-offer').addEventListener('click', (e) => {
-        copyTextToClipboard('host-offer-out', e.target);
-    });
-    document.getElementById('btn-copy-answer').addEventListener('click', (e) => {
-        copyTextToClipboard('guest-answer-out', e.target);
-    });
+    // Кнопки Копировать / Вставить
+    document.getElementById('btn-copy-offer').addEventListener('click', (e) => copyTextToClipboard('host-offer-out', e.target));
+    document.getElementById('btn-copy-answer').addEventListener('click', (e) => copyTextToClipboard('guest-answer-out', e.target));
+    document.getElementById('btn-paste-answer').addEventListener('click', () => pasteTextFromClipboard('host-answer-in', statusMsg));
+    document.getElementById('btn-paste-offer').addEventListener('click', () => pasteTextFromClipboard('guest-offer-in', statusMsg));
 
     // --- ЛОГИКА ХОСТА ---
     document.getElementById('btn-create-room').addEventListener('click', async () => {
