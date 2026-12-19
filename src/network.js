@@ -3,9 +3,11 @@ let dataChannel = null;
 let isMyTurn = false;
 let gameScene = null;
 
-// Используем стандартный публичный STUN от Google для определения сетевого маршрута
 const rtcConfig = {
-    iceServers: [{ urls: 'stun:https://google.com' }]
+    iceServers: [
+        { urls: 'stun:https://google.com' },
+        { urls: 'stun:https://google.com' }
+    ]
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -13,22 +15,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- ЛОГИКА ХОСТА ---
     document.getElementById('btn-create-room').addEventListener('click', async () => {
-        statusMsg.innerText = 'Генерация кода приглашения...';
-        pc = new RTCPeerConnection(rtcConfig);
-        dataChannel = pc.createDataChannel('wrestling');
-        setupChannelHandlers();
+        try {
+            statusMsg.innerText = 'Генерация кода приглашения...';
+            pc = new RTCPeerConnection(rtcConfig);
+            dataChannel = pc.createDataChannel('wrestling');
+            setupChannelHandlers();
 
-        pc.onicecandidate = (e) => {
-            if (!e.candidate) {
+            let isCodeGenerated = false;
+            const finalizeOffer = () => {
+                if (isCodeGenerated || !pc.localDescription) return;
+                isCodeGenerated = true;
                 const code = btoa(JSON.stringify(pc.localDescription));
                 document.getElementById('host-offer-out').value = code;
                 document.getElementById('host-answer-block').style.display = 'block';
                 statusMsg.innerText = 'Скопируй верхний код и отправь другу!';
-            }
-        };
+            };
 
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
+            pc.onicecandidate = (e) => {
+                if (!e.candidate) finalizeOffer();
+            };
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            // Страховочный таймер: выдаем код через 1.5 сек, даже если STUN задумался
+            setTimeout(finalizeOffer, 1500);
+        } catch (err) {
+            statusMsg.innerText = 'Ошибка: ' + err.message;
+        }
     });
 
     document.getElementById('btn-host-connect').addEventListener('click', async () => {
@@ -56,14 +70,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 setupChannelHandlers();
             };
 
+            let isAnswerGenerated = false;
+            const finalizeAnswer = () => {
+                if (isAnswerGenerated || !pc.localDescription) return;
+                isAnswerGenerated = true;
+                const code = btoa(JSON.stringify(pc.localDescription));
+                const outBox = document.getElementById('guest-answer-out');
+                outBox.style.display = 'block';
+                outBox.value = code;
+                statusMsg.innerText = 'Отправь этот код Хосту и жди старта!';
+            };
+
             pc.onicecandidate = (e) => {
-                if (!e.candidate) {
-                    const code = btoa(JSON.stringify(pc.localDescription));
-                    const outBox = document.getElementById('guest-answer-out');
-                    outBox.style.display = 'block';
-                    outBox.value = code;
-                    statusMsg.innerText = 'Отправь этот код Хосту и жди старта!';
-                }
+                if (!e.candidate) finalizeAnswer();
             };
 
             const offerDesc = JSON.parse(atob(offerCode));
@@ -71,8 +90,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
             isMyTurn = false;
+
+            setTimeout(finalizeAnswer, 1500);
         } catch (err) {
-            statusMsg.innerText = 'Ошибка чтения кода приглашения!';
+            statusMsg.innerText = 'Ошибка чтения кода: ' + err.message;
         }
     });
 });
