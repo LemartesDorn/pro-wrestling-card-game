@@ -2,11 +2,12 @@ let pc = null;
 let dataChannel = null;
 let isMyTurn = false;
 let gameScene = null;
+let isGameLaunched = false;
 
 const stunHost = ['stun', 'l', 'google', 'com'].join('.');
 const rtcConfig = {
     iceServers: [
-        { urls: 'stun:' + stunHost + ':19302' },
+        { urls: 'stun:' + stunHost + ':19302' }
     ]
 };
 
@@ -24,7 +25,6 @@ function copyTextToClipboard(elementId, btnElement) {
     });
 }
 
-// Надежная функция ожидания сбора сетевых маршрутов WebRTC
 function waitForIceGathering(peerConnection) {
     return new Promise((resolve) => {
         if (peerConnection.iceGatheringState === 'complete') {
@@ -38,9 +38,19 @@ function waitForIceGathering(peerConnection) {
             }
         };
         peerConnection.addEventListener('icegatheringstatechange', checkState);
-        // Страховка на 3 секунды, если один из STUN-серверов задумается
         setTimeout(resolve, 3000);
     });
+}
+
+function safeLaunchGame(statusMsg) {
+    if (isGameLaunched) return;
+    try {
+        isGameLaunched = true;
+        launchPhaserScene();
+    } catch (err) {
+        isGameLaunched = false;
+        if (statusMsg) statusMsg.innerText = 'Ошибка запуска игры: ' + err.message;
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -58,8 +68,9 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             statusMsg.innerText = 'Сбор сетевых маршрутов (до 3 сек)...';
             isMyTurn = true;
+            isGameLaunched = false;
             if (pc) pc.close();
-            
+
             pc = new RTCPeerConnection(rtcConfig);
             dataChannel = pc.createDataChannel('wrestling');
             setupChannelHandlers(statusMsg);
@@ -96,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             isMyTurn = false;
+            isGameLaunched = false;
             if (pc) pc.close();
 
             pc = new RTCPeerConnection(rtcConfig);
@@ -122,9 +134,16 @@ document.addEventListener('DOMContentLoaded', () => {
 function setupChannelHandlers(statusMsg) {
     pc.oniceconnectionstatechange = () => {
         if (statusMsg) statusMsg.innerText = 'Статус P2P: ' + pc.iceConnectionState;
+        if ((pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') && dataChannel && dataChannel.readyState === 'open') {
+            safeLaunchGame(statusMsg);
+        }
     };
 
-    dataChannel.onopen = () => launchPhaserScene();
+    if (dataChannel.readyState === 'open') {
+        safeLaunchGame(statusMsg);
+    } else {
+        dataChannel.onopen = () => safeLaunchGame(statusMsg);
+    }
 
     dataChannel.onmessage = (event) => {
         const data = JSON.parse(event.data);
