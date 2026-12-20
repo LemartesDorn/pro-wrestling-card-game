@@ -1,0 +1,107 @@
+function openDefenseModal(scene, attackCard) {
+    const overlay = scene.add.container(0, 0).setDepth(2500);
+    const bg = scene.add.graphics().fillStyle(0x000000, 0.85).fillRect(0, 0, 1024, 768);
+    const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
+
+    const rawTargets = Array.isArray(attackCard.target) ? attackCard.target : String(attackCard.target || '').split(/[,/]+/);
+    const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
+    const baseDmg = Number(attackCard.damage) || 0;
+    const hitSummary = targets.map(p => `${baseDmg + playerState.damageTokens[p]} в ${PART_NAMES_RU[p]}`).join(', ');
+
+    const title = scene.add.text(512, 160, `СОПЕРНИК ПРОВОДИТ: ${attackCard.name.toUpperCase()}`, {
+        fontSize: '22px', fill: '#ff5555', fontStyle: 'bold'
+    }).setOrigin(0.5);
+    const sub = scene.add.text(512, 200, 'Сбрось любую карту с руки для защиты, либо прими удар:', {
+        fontSize: '16px', fill: '#fff'
+    }).setOrigin(0.5);
+
+    overlay.add([bg, blocker, title, sub]);
+
+    playerHand.forEach((cData, idx) => {
+        const x = 512 - ((playerHand.length - 1) * 60) + (idx * 120);
+        const cardBtn = createCardVisual(scene, x, 350, cData, false);
+        cardBtn.setInteractive({ useHandCursor: true });
+        cardBtn.on('pointerdown', (p) => {
+            if (!p.leftButtonDown()) return;
+            playerHand.splice(idx, 1);
+            discardPileData.push(cData);
+            renderPlayerHand();
+            updateDiscardText();
+            overlay.destroy();
+            sendNetworkData({ type: 'DEFENSE_RESPONSE', blocked: true, discardedCard: cData });
+            showNotification(scene, `Атака заблокирована сбросом «${cData.name}»!`);
+        });
+        overlay.add(cardBtn);
+    });
+
+    const btnText = `ПРИНЯТЬ УДАР (${hitSummary || baseDmg})`;
+    overlay.add(createButton(scene, 512, 500, 320, 48, 0x800808, btnText, () => {
+        overlay.destroy();
+        sendNetworkData({ type: 'DEFENSE_RESPONSE', blocked: false });
+    }));
+}
+
+function openBattleLogViewer(scene) {
+    const overlay = scene.add.container(0, 0).setDepth(2800);
+    const bg = scene.add.graphics().fillStyle(0x000000, 0.9).fillRect(0, 0, 1024, 768);
+    const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
+    const title = scene.add.text(512, 55, 'ЛОГ БОЯ (ПОСЛЕДНИЕ СОБЫТИЯ)', { fontSize: '22px', fill: '#d4af37', fontStyle: 'bold' }).setOrigin(0.5);
+
+    const recentLogs = battleLog.slice(-18);
+    const logContent = recentLogs.length > 0 ? recentLogs.join('\n') : 'Бой только начался, событий пока нет.';
+    const logTextObj = scene.add.text(100, 105, logContent, { fontSize: '14px', fill: '#e2e8f0', lineSpacing: 8, wordWrap: { width: 824 } });
+
+    overlay.add([bg, blocker, title, logTextObj]);
+    overlay.add(createButton(scene, 512, 705, 180, 44, 0xc77d1e, 'ЗАКРЫТЬ', () => overlay.destroy()));
+}
+
+function openCardZoom(scene, data) {
+    const overlay = scene.add.container(0, 0).setDepth(3000);
+    const bg = scene.add.graphics().fillStyle(0x000000, 0.82).fillRect(0, 0, 1024, 768);
+    const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
+    const cardBg = scene.add.graphics().fillStyle(data.color || 0x33333d, 1).lineStyle(4, 0xd4af37, 1)
+        .fillRoundedRect(372, 194, 280, 380, 14).strokeRoundedRect(372, 194, 280, 380, 14);
+
+    const title = scene.add.text(512, 235, data.name, { fontSize: '22px', fill: '#fff', fontStyle: 'bold', wordWrap: { width: 250 }, align: 'center' }).setOrigin(0.5);
+    const cat = scene.add.text(512, 275, `[ ${data.cardCategory || 'Карта'} ]`, { fontSize: '15px', fill: '#ddd' }).setOrigin(0.5);
+
+    let details = [];
+    if (data.style) details.push(`Стиль: ${data.style}`);
+    if (data.damage !== undefined) details.push(`Урон: ${data.damage}`);
+    if (data.target) details.push(`Цель: ${data.target}`);
+    if (data.type) details.push(`Тип: ${data.type}`);
+    if (data.condition) details.push(`Условие: ${data.condition}`);
+    if (data.effect) details.push(`Эффект: ${data.effect}`);
+
+    const detText = scene.add.text(512, 390, details.join('\n\n') || 'Нет доп. описания', { fontSize: '16px', fill: '#ffeb3b', align: 'center', wordWrap: { width: 245 }, lineSpacing: 6 }).setOrigin(0.5);
+    const hint = scene.add.text(512, 600, 'Нажми в любое место, чтобы закрыть', { fontSize: '14px', fill: '#aaa' }).setOrigin(0.5);
+
+    blocker.on('pointerdown', () => overlay.destroy());
+    overlay.add([bg, blocker, cardBg, title, cat, detText, hint]);
+}
+
+function openDiscardViewer(scene) {
+    const overlay = scene.add.container(0, 0).setDepth(2000);
+    const bg = scene.add.graphics().fillStyle(0x000000, 0.88).fillRect(0, 0, 1024, 768);
+    const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
+    const title = scene.add.text(512, 60, `КАРТЫ В СБРОСЕ (${discardPileData.length})`, { fontSize: '22px', fill: '#d4af37', fontStyle: 'bold' }).setOrigin(0.5);
+
+    overlay.add([bg, blocker, title]);
+    if (discardPileData.length === 0) {
+        overlay.add(scene.add.text(512, 350, 'Сброс пока пуст', { fontSize: '18px', fill: '#aaa' }).setOrigin(0.5));
+    } else {
+        discardPileData.forEach((cData, idx) => {
+            overlay.add(createCardVisual(scene, 160 + (idx % 7) * 115, 180 + Math.floor(idx / 7) * 145, cData, false));
+        });
+    }
+    overlay.add(createButton(scene, 512, 700, 180, 44, 0xc77d1e, 'ЗАКРЫТЬ', () => overlay.destroy()));
+}
+
+function showMatchOverModal(scene, title, reason) {
+    const overlay = scene.add.container(0, 0).setDepth(4000);
+    const bg = scene.add.graphics().fillStyle(0x000000, 0.9).fillRect(0, 0, 1024, 768);
+    const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
+    const t1 = scene.add.text(512, 320, title, { fontSize: '34px', fill: '#d4af37', fontStyle: 'bold' }).setOrigin(0.5);
+    const t2 = scene.add.text(512, 380, reason, { fontSize: '18px', fill: '#fff', align: 'center' }).setOrigin(0.5);
+    overlay.add([bg, blocker, t1, t2]);
+}
