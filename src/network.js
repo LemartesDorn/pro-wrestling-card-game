@@ -146,18 +146,48 @@ function setupChannelHandlers(statusMsg) {
         const data = JSON.parse(event.data);
         if (!gameScene) return;
 
-        if (data.type === 'PLAY_CARD') {
+        if (data.type === 'ATTACK_DECLARED') {
             const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
             addCardToRing(cardObj);
-            if (data.fromHand) updateOpponentHandCount(-1);
-        } else if (data.type === 'DRAW_HARDCORE') {
-            updateOpponentHandCount(1);
-            showNotification(gameScene, 'Соперник взял карту из Хардкора!');
+            if (data.cardData.cardCategory === 'Move') {
+                openDefenseModal(gameScene, data.cardData);
+            }
+        } else if (data.type === 'DEFENSE_RESPONSE') {
+            if (data.discardedCard) {
+                discardPileData.push(data.discardedCard);
+                updateDiscardText();
+            }
+            if (pendingAttackCard) {
+                resolveAttackOnAttackerSide(pendingAttackCard, data.blocked);
+            }
+        } else if (data.type === 'SYNC_STATE') {
+            // Зеркально обновляем статы: то, что у отправителя playerState, у нас opponentState
+            opponentState = data.senderState;
+            playerState = data.receiverState;
+            opponentHandCount = data.senderHandCount;
+            if (data.discardPile) {
+                discardPileData = data.discardPile;
+                updateDiscardText();
+            }
+            updateAllUI();
         } else if (data.type === 'END_TURN') {
             clearRingToDiscard();
             isMyTurn = true;
-            updateTurnIndicator();
-            showNotification(gameScene, 'ТВОЙ ХОД!');
+            canAttemptPin = false;
+            drawMovesToFive();
+            updateAllUI();
+            showNotification(gameScene, 'ТВОЙ ХОД! Добор до 5 карт.');
+        } else if (data.type === 'LOG_EVENT') {
+            showNotification(gameScene, data.msg);
+        } else if (data.type === 'KO_NO_DQ_PENALTY') {
+            playerHand.forEach(c => discardPileData.push(c));
+            playerHand = [];
+            playerState.momentum = 0;
+            renderPlayerHand();
+            updateDiscardText();
+            syncGameState();
+        } else if (data.type === 'MATCH_OVER') {
+            showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
         }
     };
 
@@ -168,4 +198,14 @@ function sendNetworkData(payload) {
     if (dataChannel && dataChannel.readyState === 'open') {
         dataChannel.send(JSON.stringify(payload));
     }
+}
+
+function syncGameState() {
+    sendNetworkData({
+        type: 'SYNC_STATE',
+        senderState: playerState,
+        receiverState: opponentState,
+        senderHandCount: playerHand.length,
+        discardPile: discardPileData
+    });
 }
