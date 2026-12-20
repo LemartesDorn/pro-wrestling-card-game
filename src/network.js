@@ -173,6 +173,7 @@ function setupChannelHandlers(statusMsg) {
             clearRingToDiscard();
             isMyTurn = true;
             canAttemptPin = false;
+            pinAttemptedThisTurn = false;
             drawMovesToFive();
             updateAllUI();
             showNotification(gameScene, 'ТВОЙ ХОД! Добор до 5 карт.');
@@ -188,6 +189,7 @@ function setupChannelHandlers(statusMsg) {
         } else if (data.type === 'MATCH_OVER') {
             showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
         }
+    };
     };
 
     dataChannel.onclose = () => alert('Соперник отключился от матча!');
