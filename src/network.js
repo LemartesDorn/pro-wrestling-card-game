@@ -161,7 +161,6 @@ function setupChannelHandlers(statusMsg) {
                 resolveAttackOnAttackerSide(pendingAttackCard, data.blocked);
             }
         } else if (data.type === 'SYNC_STATE') {
-            // Зеркально обновляем статы: то, что у отправителя playerState, у нас opponentState
             opponentState = data.senderState;
             playerState = data.receiverState;
             opponentHandCount = data.senderHandCount;
@@ -178,7 +177,7 @@ function setupChannelHandlers(statusMsg) {
             updateAllUI();
             showNotification(gameScene, 'ТВОЙ ХОД! Добор до 5 карт.');
         } else if (data.type === 'LOG_EVENT') {
-            showNotification(gameScene, data.msg);
+            if (data.addToLog) addBattleLog(`[Соперник] ${data.msg}`, false);
         } else if (data.type === 'KO_NO_DQ_PENALTY') {
             playerHand.forEach(c => discardPileData.push(c));
             playerHand = [];
