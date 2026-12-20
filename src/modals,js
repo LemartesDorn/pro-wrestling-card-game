@@ -3,10 +3,11 @@ function openDefenseModal(scene, attackCard) {
     const bg = scene.add.graphics().fillStyle(0x000000, 0.85).fillRect(0, 0, 1024, 768);
     const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
 
+    const dmgTokens = playerState.damageTokens || { head: 0, body: 0, arms: 0, legs: 0 };
     const rawTargets = Array.isArray(attackCard.target) ? attackCard.target : String(attackCard.target || '').split(/[,/]+/);
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const baseDmg = Number(attackCard.damage) || 0;
-    const hitSummary = targets.map(p => `${baseDmg + playerState.damageTokens[p]} в ${PART_NAMES_RU[p]}`).join(', ');
+    const hitSummary = targets.map(p => `${baseDmg + (dmgTokens[p] || 0)} в ${PART_NAMES_RU[p]}`).join(', ');
 
     const title = scene.add.text(512, 160, `СОПЕРНИК ПРОВОДИТ: ${attackCard.name.toUpperCase()}`, {
         fontSize: '22px', fill: '#ff5555', fontStyle: 'bold'
@@ -39,6 +40,8 @@ function openDefenseModal(scene, attackCard) {
         overlay.destroy();
         sendNetworkData({ type: 'DEFENSE_RESPONSE', blocked: false });
     }));
+
+    scene.children.bringToTop(overlay);
 }
 
 function openBattleLogViewer(scene) {
@@ -53,6 +56,7 @@ function openBattleLogViewer(scene) {
 
     overlay.add([bg, blocker, title, logTextObj]);
     overlay.add(createButton(scene, 512, 705, 180, 44, 0xc77d1e, 'ЗАКРЫТЬ', () => overlay.destroy()));
+    scene.children.bringToTop(overlay);
 }
 
 function openCardZoom(scene, data) {
@@ -78,6 +82,7 @@ function openCardZoom(scene, data) {
 
     blocker.on('pointerdown', () => overlay.destroy());
     overlay.add([bg, blocker, cardBg, title, cat, detText, hint]);
+    scene.children.bringToTop(overlay);
 }
 
 function openDiscardViewer(scene) {
@@ -95,6 +100,7 @@ function openDiscardViewer(scene) {
         });
     }
     overlay.add(createButton(scene, 512, 700, 180, 44, 0xc77d1e, 'ЗАКРЫТЬ', () => overlay.destroy()));
+    scene.children.bringToTop(overlay);
 }
 
 function showMatchOverModal(scene, title, reason) {
@@ -104,4 +110,5 @@ function showMatchOverModal(scene, title, reason) {
     const t1 = scene.add.text(512, 320, title, { fontSize: '34px', fill: '#d4af37', fontStyle: 'bold' }).setOrigin(0.5);
     const t2 = scene.add.text(512, 380, reason, { fontSize: '18px', fill: '#fff', align: 'center' }).setOrigin(0.5);
     overlay.add([bg, blocker, t1, t2]);
+    scene.children.bringToTop(overlay);
 }
