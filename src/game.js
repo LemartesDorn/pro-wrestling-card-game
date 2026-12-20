@@ -35,6 +35,7 @@ function create() {
     playerHand = [];
     battleLog = [];
     canAttemptPin = false;
+    pinAttemptedThisTurn = false;
 
     scene.input.mouse.disableContextMenu();
 
@@ -120,15 +121,21 @@ function create() {
         if (!isMyTurn || pendingAttackCard) return;
 
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
-            scene.input.setDraggable(obj, false);
+            const playedData = obj.cardData;
             
             if (!obj.isFinisherSlot && obj.handIndex !== undefined) {
                 playerHand.splice(obj.handIndex, 1);
                 renderPlayerHand();
+            } else {
+                // Возвращаем иконку личного финишёра в свой слот, а на ринг выкладываем копию
+                obj.x = 110;
+                obj.y = 690;
             }
 
-            addCardToRing(obj);
-            initiateAttack(obj.cardData);
+            // Создаём независимую карту на Ринге, чтобы она не удалялась при перерисовке руки
+            const ringCardVisual = createCardVisual(scene, 512, 370, playedData, false);
+            addCardToRing(ringCardVisual);
+            initiateAttack(playedData);
         } else {
             scene.tweens.add({ targets: obj, x: obj.input.dragStartX, y: obj.input.dragStartY, duration: 200 });
         }
@@ -139,6 +146,7 @@ function finishMyTurn() {
     clearRingToDiscard();
     isMyTurn = false;
     canAttemptPin = false;
+    pinAttemptedThisTurn = false;
     updateAllUI();
     addBattleLog('Ты завершил ход');
     showNotification(gameScene, 'Ход передан сопернику');
