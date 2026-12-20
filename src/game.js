@@ -33,6 +33,7 @@ function create() {
     ringCards = [];
     discardPileData = [];
     playerHand = [];
+    battleLog = [];
     canAttemptPin = false;
 
     scene.input.mouse.disableContextMenu();
@@ -47,13 +48,11 @@ function create() {
         special: scene.cache.json.get('special') || []
     };
 
-    // Игровые зоны
     const ringZone = createZone(scene, 512, 370, 480, 210, 0x3a3a43, 'РИНГ (ЗОНА ПРИЕМОВ)');
-    createZone(scene, 110, 355, 160, 210, 0x2b4c3f, 'ДЕЙСТВУЮЩИЕ\nЭФФЕКТЫ');
+    createZone(scene, 110, 365, 160, 195, 0x2b4c3f, 'ДЕЙСТВУЮЩИЕ\nЭФФЕКТЫ');
     createZone(scene, 845, 305, 105, 130, 0x5c2525, 'КОЛОДА\nПРИЕМОВ');
     createZone(scene, 960, 305, 105, 130, 0x25465c, 'ХАРДКОР\nКОЛОДА');
     
-    // Общий сброс
     createZone(scene, 902, 460, 120, 130, 0x424242, '');
     discardTextObj = scene.add.text(902, 460, 'ОБЩИЙ СБРОС\n(0)\n[Нажми]', { fontSize: '12px', fill: '#fff', align: 'center' }).setOrigin(0.5);
     const discardHitArea = scene.add.zone(902, 460, 120, 130).setInteractive({ useHandCursor: true });
@@ -61,29 +60,26 @@ function create() {
         if (pointer.leftButtonDown()) openDiscardViewer(scene);
     });
 
-    // Зоны рук и финишёров
     createZone(scene, 565, 125, 620, 85, 0x2b1a1a, '');
     createZone(scene, 545, 690, 500, 130, 0x25252b, '');
     createZone(scene, 162, 690, 215, 130, 0x3d2352, '');
 
-    // Карты персонажей
     const oppChar = gameDatabase.characters[1] || gameDatabase.characters[0] || { name: 'Рестлер 2', style: 'Luchador' };
     const myChar = gameDatabase.characters[0] || { name: 'Рестлер 1', style: 'Striker' };
     createCardVisual(scene, 110, 125, { ...oppChar, cardCategory: 'Character', color: 0x1b4965 }, false);
     createCardVisual(scene, 110, 560, { ...myChar, cardCategory: 'Character', color: 0x1b4965 }, false);
 
-    // Панели состояния и индикатор хода
     initStatusPanels(scene);
-    turnTextObj = scene.add.text(110, 222, '', { fontSize: '14px', fontStyle: 'bold', padding: { x: 8, y: 5 }, backgroundColor: '#111' }).setOrigin(0.5);
+    turnTextObj = scene.add.text(110, 212, '', { fontSize: '13px', fontStyle: 'bold', padding: { x: 8, y: 4 }, backgroundColor: '#111' }).setOrigin(0.5);
 
-    // Финишёры
+    createButton(scene, 110, 245, 150, 28, 0x4a5568, 'ЛОГ БОЯ', () => openBattleLogViewer(scene));
+
     const finData = gameDatabase.finishers[0] || { name: 'Личный Финишёр', damage: 10, target: 'head' };
     const finCard = createCardVisual(scene, 110, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
     finCard.isFinisherSlot = true;
 
     createZone(scene, 215, 690, 92, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
 
-    // Кнопки управления справа внизу
     pinButtonObj = createButton(scene, 910, 595, 180, 38, 0xd4af37, 'УДЕРЖАНИЕ (d20)', () => attemptPinfall());
     pinButtonObj.setVisible(false);
 
@@ -96,6 +92,7 @@ function create() {
         playerHand.push({ ...hCard, cardCategory: 'Hardcore', color: 0xe63946, uid: Math.random() });
         renderPlayerHand();
         syncGameState();
+        addBattleLog('Ты взял карту из Хардкор-колоды');
         showNotification(scene, 'Взята карта из Хардкора!');
     });
 
@@ -104,7 +101,6 @@ function create() {
         finishMyTurn();
     });
 
-    // Инициализация стартовых рук (по 5 карт)
     opponentHandGroup = scene.add.group();
     opponentCountText = scene.add.text(925, 125, '', { fontSize: '15px', fill: '#ff6b6b', fontStyle: 'bold' }).setOrigin(0.5);
     playerHandGroup = scene.add.group();
@@ -112,8 +108,8 @@ function create() {
     drawMovesToFive(true);
     renderPlayerHand();
     updateAllUI();
+    addBattleLog('Матч начался!', false);
 
-    // Drag and Drop
     scene.input.on('drag', (pointer, obj, dragX, dragY) => {
         if (!isMyTurn || pendingAttackCard || !pointer.leftButtonDown()) return;
         obj.x = dragX; obj.y = dragY;
@@ -126,7 +122,6 @@ function create() {
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             scene.input.setDraggable(obj, false);
             
-            // Если карта была из руки — удаляем её из массива руки и перерисовываем руку
             if (!obj.isFinisherSlot && obj.handIndex !== undefined) {
                 playerHand.splice(obj.handIndex, 1);
                 renderPlayerHand();
@@ -145,6 +140,7 @@ function finishMyTurn() {
     isMyTurn = false;
     canAttemptPin = false;
     updateAllUI();
+    addBattleLog('Ты завершил ход');
     showNotification(gameScene, 'Ход передан сопернику');
     sendNetworkData({ type: 'END_TURN' });
 }
