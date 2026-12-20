@@ -23,7 +23,16 @@ function rollD20() {
     return Math.floor(Math.random() * 20) + 1;
 }
 
-// Добор карт из колоды приёмов до 5 штук
+// Нормализация названия части тела (поддержка англ, рус и букв H/B/A/L)
+function normalizeTargetPart(raw) {
+    const t = String(raw || '').trim().toLowerCase();
+    if (t === 'head' || t === 'голова' || t === 'h') return 'head';
+    if (t === 'body' || t === 'тело' || t === 'chest' || t === 'b') return 'body';
+    if (t === 'arms' || t === 'руки' || t === 'a') return 'arms';
+    if (t === 'legs' || t === 'ноги' || t === 'l') return 'legs';
+    return null;
+}
+
 function drawMovesToFive(isInitial = false) {
     const pool = (gameDatabase.moves && gameDatabase.moves.length > 0)
         ? gameDatabase.moves
@@ -46,7 +55,6 @@ function drawMovesToFive(isInitial = false) {
     }
 }
 
-// Инициация атаки активным игроком
 function initiateAttack(cardData) {
     pendingAttackCard = cardData;
 
@@ -54,13 +62,11 @@ function initiateAttack(cardData) {
         showNotification(gameScene, 'Ожидание реакции соперника...');
         sendNetworkData({ type: 'ATTACK_DECLARED', cardData });
     } else {
-        // Финишёры и Хардкор не блокируются обычным сбросом с руки
         sendNetworkData({ type: 'ATTACK_DECLARED', cardData });
         resolveAttackOnAttackerSide(cardData, false);
     }
 }
 
-// Расчёт последствий атаки на стороне атакующего и синхронизация
 function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     pendingAttackCard = null;
 
@@ -70,31 +76,32 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         return;
     }
 
-    // Успешный приём: меняем моментум
+    // Изменение моментума при успешном приёме
     playerState.momentum = Math.min(10, playerState.momentum + 1);
     opponentState.momentum = Math.max(0, opponentState.momentum - 1);
 
-    const targets = Array.isArray(cardData.target)
+    // Разбираем цель (может быть строкой "head", "head, body" или массивом)
+    const rawTargets = Array.isArray(cardData.target)
         ? cardData.target
-        : String(cardData.target || '').toLowerCase().split(',').map(s => s.trim());
+        : String(cardData.target || '').split(/[,/]+/);
 
+    const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const had3HeadInjuries = opponentState.injuries.head >= 3;
+    const baseDmg = Number(cardData.damage) || 0;
 
-    // Нанесение урона по каждой указанной части тела
+    // Нанесение урона по каждой указанной конечности
     targets.forEach(part => {
-        if (opponentState.parts[part] !== undefined) {
-            const dmg = (Number(cardData.damage) || 0) + opponentState.injuries[part];
-            opponentState.parts[part] -= dmg;
-            if (opponentState.parts[part] <= 0) {
-                if (opponentState.injuries[part] < 3) {
-                    opponentState.injuries[part] += 1;
-                }
-                opponentState.parts[part] = MAX_PART_HP[part];
+        const totalDmg = baseDmg + opponentState.injuries[part];
+        opponentState.parts[part] -= totalDmg;
+
+        if (opponentState.parts[part] <= 0) {
+            if (opponentState.injuries[part] < 3) {
+                opponentState.injuries[part] += 1;
             }
+            opponentState.parts[part] = MAX_PART_HP[part];
         }
     });
 
-    // Открываем возможность удержания после регулярного приёма или финишёра
     if (cardData.cardCategory === 'Move' || cardData.cardCategory === 'Finisher') {
         canAttemptPin = true;
     }
@@ -102,7 +109,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     updateAllUI();
     syncGameState();
 
-    // Проверка на Нокаут (удар в голову при 3 травмах головы)
+    // Проверка на Нокаут (удар в голову при 3 травмах)
     if (targets.includes('head') && had3HeadInjuries) {
         const koRoll = rollD20();
         const isKo = koRoll <= 10;
@@ -114,7 +121,6 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
             if (!noDisqualification) {
                 endMatch('ПОБЕДА НОКАУТОМ!', 'Ты нокаутировал соперника!');
             } else {
-                // Если матч без дисквалификаций: атакующий добирает до 5, защитник сбрасывает руку и моментум
                 opponentState.momentum = 0;
                 drawMovesToFive();
                 sendNetworkData({ type: 'KO_NO_DQ_PENALTY' });
@@ -138,7 +144,6 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     }
 }
 
-// Попытка удержания (1 раз за ход после успешного приёма/финишёра)
 function attemptPinfall() {
     if (!isMyTurn || !canAttemptPin) return;
     canAttemptPin = false;
@@ -151,7 +156,6 @@ function attemptPinfall() {
     sendNetworkData({ type: 'LOG_EVENT', msg });
 
     if (roll === 20) {
-        // Критическая неудача — Реверс!
         setTimeout(() => {
             showNotification(gameScene, 'РЕВЕРС (20)! Ты теряешь руку, моментум и ход!');
             playerHand.forEach(c => discardPileData.push(c));
