@@ -190,8 +190,7 @@ function setupChannelHandlers(statusMsg) {
             showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
         }
     };
-    };
-
+    
     dataChannel.onclose = () => alert('Соперник отключился от матча!');
 }
 
