@@ -3,6 +3,7 @@ const PART_NAMES_RU = { head: 'Голову', body: 'Тело', arms: 'Руки'
 
 let playerHand = [];
 let canAttemptPin = false;
+let pinAttemptedThisTurn = false;
 let pendingAttackCard = null;
 let noDisqualification = false;
 let battleLog = [];
@@ -27,7 +28,6 @@ function getFatigue(state) {
     return dmg.head + dmg.body + dmg.arms + dmg.legs + getInjuryCount(state) + (state.bleeding ? 1 : 0);
 }
 
-// Бросок d20: каждая травма прибавляет +1 к результату броска (меньше = лучше)
 function rollD20WithPenalty(rollerState) {
     const raw = Math.floor(Math.random() * 20) + 1;
     const penalty = getInjuryCount(rollerState);
@@ -128,7 +128,8 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         }
     });
 
-    if (cardData.cardCategory === 'Move' || cardData.cardCategory === 'Finisher') {
+    // Открываем удержание, только если в этот ход его ещё не пытались провести
+    if (!pinAttemptedThisTurn && (cardData.cardCategory === 'Move' || cardData.cardCategory === 'Finisher')) {
         canAttemptPin = true;
     }
 
@@ -171,8 +172,9 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
 }
 
 function attemptPinfall() {
-    if (!isMyTurn || !canAttemptPin) return;
+    if (!isMyTurn || !canAttemptPin || pinAttemptedThisTurn) return;
     canAttemptPin = false;
+    pinAttemptedThisTurn = true;
     updatePinButton();
 
     const rollObj = rollD20WithPenalty(playerState);
