@@ -4,10 +4,23 @@ let isMyTurn = false;
 let gameScene = null;
 let isGameLaunched = false;
 
-const stunHost = ['stun', 'l', 'google', 'com'].join('.');
+// Сборка адресов нескольких надежных STUN-серверов для пробития NAT между разными сетями
+const stun1 = ['stun', 'l', 'google', 'com'].join('.');
+const stun2 = ['stun', 'cloudflare', 'com'].join('.');
+const stun3 = ['global', 'stun', 'twilio', 'com'].join('.');
+
 const rtcConfig = {
-    iceServers: [{ urls: 'stun:' + stunHost + ':19302' }]
+    iceServers: [
+        { urls: 'stun:' + stun1 + ':19302' },
+        { urls: 'stun:' + stun2 + ':3478' },
+        { urls: 'stun:' + stun3 + ':3478' }
+    ]
 };
+
+// Очистка строки от пробелов и переносов строк, которые добавляют мессенджеры
+function cleanCodeString(raw) {
+    return String(raw || '').replace(/[\s\r\n]+/g, '');
+}
 
 function copyTextToClipboard(elementId, btnElement) {
     const text = document.getElementById(elementId).value;
@@ -22,7 +35,7 @@ function copyTextToClipboard(elementId, btnElement) {
 
 function pasteTextFromClipboard(elementId, statusMsg) {
     navigator.clipboard.readText().then((text) => {
-        document.getElementById(elementId).value = text;
+        document.getElementById(elementId).value = cleanCodeString(text);
         if (statusMsg) statusMsg.innerText = 'Код вставлен из буфера!';
     }).catch(() => {
         if (statusMsg) statusMsg.innerText = 'Разреши доступ к буферу или вставь через Ctrl+V';
@@ -39,7 +52,7 @@ function waitForIceGathering(peerConnection) {
             }
         };
         peerConnection.addEventListener('icegatheringstatechange', checkState);
-        setTimeout(resolve, 3000);
+        setTimeout(resolve, 3500);
     });
 }
 
@@ -62,9 +75,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-paste-answer').addEventListener('click', () => pasteTextFromClipboard('host-answer-in', statusMsg));
     document.getElementById('btn-paste-offer').addEventListener('click', () => pasteTextFromClipboard('guest-offer-in', statusMsg));
 
+    // --- ЛОГИКА ХОСТА ---
     document.getElementById('btn-create-room').addEventListener('click', async () => {
         try {
-            statusMsg.innerText = 'Сбор сетевых маршрутов (до 3 сек)...';
+            statusMsg.innerText = 'Сбор сетевых маршрутов (до 3.5 сек)...';
             isMyTurn = true;
             isGameLaunched = false;
             if (pc) pc.close();
@@ -79,28 +93,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.getElementById('host-offer-out').value = btoa(JSON.stringify(pc.localDescription));
             document.getElementById('host-answer-block').style.display = 'block';
-            statusMsg.innerText = 'Код готов! Нажми «Копировать» и отправь другу.';
+            statusMsg.innerText = 'Код готов! Нажми «Копировать» и отправь другу (не обновляй страницу).';
         } catch (err) {
             statusMsg.innerText = 'Ошибка создания: ' + err.message;
         }
     });
 
     document.getElementById('btn-host-connect').addEventListener('click', async () => {
-        const answerCode = document.getElementById('host-answer-in').value.trim();
+        const answerCode = cleanCodeString(document.getElementById('host-answer-in').value);
         if (!answerCode) return statusMsg.innerText = 'Вставь ответный код друга!';
+        if (!pc) return statusMsg.innerText = 'Сначала нажми «1. Создать матч (Хост)»!';
+        if (pc.signalingState !== 'have-local-offer') {
+            return statusMsg.innerText = 'Соединение уже обрабатывается или устарело. Создай матч заново.';
+        }
+
         try {
             statusMsg.innerText = 'Установка прямого P2P-соединения...';
             const answerDesc = JSON.parse(atob(answerCode));
+            if (answerDesc.type !== 'answer') {
+                return statusMsg.innerText = 'Ошибка: ты вставил код приглашения вместо кода ответа!';
+            }
             await pc.setRemoteDescription(new RTCSessionDescription(answerDesc));
         } catch (err) {
             statusMsg.innerText = 'Ошибка кода ответа: ' + err.message;
         }
     });
 
+    // --- ЛОГИКА ГОСТЯ ---
     document.getElementById('btn-guest-join').addEventListener('click', async () => {
-        const offerCode = document.getElementById('guest-offer-in').value.trim();
+        const offerCode = cleanCodeString(document.getElementById('guest-offer-in').value);
         if (!offerCode) return statusMsg.innerText = 'Вставь код от Хоста!';
-        statusMsg.innerText = 'Обработка приглашения (до 3 сек)...';
+        statusMsg.innerText = 'Обработка приглашения (до 3.5 сек)...';
 
         try {
             isMyTurn = false;
@@ -114,6 +137,9 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             const offerDesc = JSON.parse(atob(offerCode));
+            if (offerDesc.type !== 'offer') {
+                return statusMsg.innerText = 'Ошибка: это не код приглашения Хоста!';
+            }
             await pc.setRemoteDescription(new RTCSessionDescription(offerDesc));
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
@@ -130,8 +156,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function setupChannelHandlers(statusMsg) {
     pc.oniceconnectionstatechange = () => {
-        if (statusMsg) statusMsg.innerText = 'Статус P2P: ' + pc.iceConnectionState;
-        if ((pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') && dataChannel && dataChannel.readyState === 'open') {
+        const state = pc.iceConnectionState;
+        if (statusMsg) {
+            if (state === 'failed') {
+                statusMsg.innerText = 'Ошибка P2P (failed): жёсткий NAT у одного из игроков. Попробуйте поменяться ролями (Хост/Гость).';
+            } else {
+                statusMsg.innerText = 'Статус P2P: ' + state;
+            }
+        }
+        if ((state === 'connected' || state === 'completed') && dataChannel && dataChannel.readyState === 'open') {
             safeLaunchGame(statusMsg);
         }
     };
@@ -190,7 +223,7 @@ function setupChannelHandlers(statusMsg) {
             showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
         }
     };
-    
+
     dataChannel.onclose = () => alert('Соперник отключился от матча!');
 }
 
