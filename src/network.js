@@ -156,7 +156,11 @@ function setupChannelHandlers(statusMsg) {
         const data = JSON.parse(event.data);
         if (!gameScene) return;
 
-        if (data.type === 'ATTACK_DECLARED') {
+        if (data.type === 'STYLE_SELECTED') {
+            opponentCharacterData = data.charData;
+            opponentStyleSelected = true;
+            if (myStyleSelected) closeStyleSelectionModal();
+        } else if (data.type === 'ATTACK_DECLARED') {
             playCardShowcaseAnimation(gameScene, data.cardData, () => {
                 const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
                 addCardToRing(cardObj);
