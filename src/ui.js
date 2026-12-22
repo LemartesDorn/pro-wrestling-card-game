@@ -1,12 +1,13 @@
 let playerStatusTextObj = null;
 let opponentStatusTextObj = null;
 let pinButtonObj = null;
+let finisherPinButtonObj = null;
 
 function updateAllUI() {
     updateTurnIndicator();
     updateStatusPanels();
     renderOpponentHand();
-    updatePinButton();
+    updatePinButtons();
 }
 
 function updateTurnIndicator() {
@@ -15,9 +16,9 @@ function updateTurnIndicator() {
     turnTextObj.setFill(isMyTurn ? '#00ff66' : '#ff5555');
 }
 
-function updatePinButton() {
-    if (!pinButtonObj) return;
-    pinButtonObj.setVisible(isMyTurn && canAttemptPin);
+function updatePinButtons() {
+    if (pinButtonObj) pinButtonObj.setVisible(isMyTurn && canAttemptPin);
+    if (finisherPinButtonObj) finisherPinButtonObj.setVisible(isMyTurn && canAttemptFinisherPin);
 }
 
 function updateDiscardText() {
@@ -44,7 +45,7 @@ function createButton(scene, x, y, w, h, color, text, cb) {
         .fillStyle(color, 1).lineStyle(2, 0xffffff, 0.8)
         .fillRoundedRect(-w / 2, -h / 2, w, h, 6)
         .strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
-    c.add([bg, scene.add.text(0, 0, text, { fontSize: '12px', fill: '#fff', fontStyle: 'bold', align: 'center' }).setOrigin(0.5)]);
+    c.add([bg, scene.add.text(0, 0, text, { fontSize: '11px', fill: '#fff', fontStyle: 'bold', align: 'center' }).setOrigin(0.5)]);
     c.setInteractive({ useHandCursor: true }).on('pointerdown', (p) => { if (p.leftButtonDown()) cb(); });
     return c;
 }
