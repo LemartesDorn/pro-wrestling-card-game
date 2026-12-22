@@ -68,10 +68,39 @@ function openDefenseModal(scene, attackCard) {
 
     overlay.add(new Array(bg, blocker, title, sub));
 
+    const defVisuals = new Array();
+    const spacing = Math.min(115, 760 / Math.max(1, playerHand.length));
+
     playerHand.forEach((cData, idx) => {
-        const x = 512 - ((playerHand.length - 1) * 60) + (idx * 120);
-        const cardBtn = createCardVisual(scene, x, 350, cData, false);
+        const baseX = 512 - ((playerHand.length - 1) * spacing) / 2 + (idx * spacing);
+        const baseY = 350;
+        const cardBtn = createCardVisual(scene, baseX, baseY, cData, false);
+        cardBtn.baseX = baseX;
+        cardBtn.baseY = baseY;
         cardBtn.setInteractive({ useHandCursor: true });
+
+        cardBtn.on('pointerover', () => {
+            defVisuals.forEach((c, i) => {
+                if (!c || !c.active) return;
+                scene.tweens.killTweensOf(c);
+                if (i === idx) {
+                    overlay.bringToTop(c);
+                    scene.tweens.add({ targets: c, x: c.baseX, y: c.baseY - 22, scaleX: 1.25, scaleY: 1.25, duration: 120, ease: 'Power2' });
+                } else {
+                    const offset = i < idx ? -26 : 26;
+                    scene.tweens.add({ targets: c, x: c.baseX + offset, y: c.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
+                }
+            });
+        });
+
+        cardBtn.on('pointerout', () => {
+            defVisuals.forEach((c) => {
+                if (!c || !c.active) return;
+                scene.tweens.killTweensOf(c);
+                scene.tweens.add({ targets: c, x: c.baseX, y: c.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
+            });
+        });
+
         cardBtn.on('pointerdown', (p) => {
             if (!p.leftButtonDown()) return;
             playerHand.splice(idx, 1);
@@ -82,7 +111,9 @@ function openDefenseModal(scene, attackCard) {
             sendNetworkData({ type: 'DEFENSE_RESPONSE', blocked: true, discardedCard: cData });
             showNotification(scene, `Атака заблокирована сбросом «${cData.name}»!`);
         });
+
         overlay.add(cardBtn);
+        defVisuals.push(cardBtn);
     });
 
     const btnText = `ПРИНЯТЬ УДАР (${hitSummary || baseDmg})`;
