@@ -21,6 +21,25 @@ function refreshCharacterCards() {
     myCharacterCardObj = createCardVisual(gameScene, 110, 560, { ...myCharacterData, ownerLabel: 'ТЫ', cardCategory: 'Character', color: 0x1b4965 }, false);
 }
 
+function animateCardToDiscard(scene, cardData, startX, startY) {
+    if (!scene || !cardData) return;
+    const flyingCard = createCardVisual(scene, startX, startY, cardData, false);
+    flyingCard.setDepth(2600);
+    scene.children.bringToTop(flyingCard);
+
+    scene.tweens.add({
+        targets: flyingCard,
+        x: 902,
+        y: 460,
+        scaleX: 0.35,
+        scaleY: 0.35,
+        alpha: 0,
+        duration: 380,
+        ease: 'Power2',
+        onComplete: () => flyingCard.destroy()
+    });
+}
+
 function renderPlayerHand() {
     if (!gameScene || !playerHandGroup) return;
     playerHandGroup.clear(true, true);
