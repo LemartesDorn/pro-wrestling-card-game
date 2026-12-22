@@ -98,7 +98,10 @@ function create() {
 
     scene.input.on('drag', (p, obj, x, y) => {
         if (!isMyTurn || pendingAttackCard || !p.leftButtonDown()) return;
-        obj.x = x; obj.y = y; scene.children.bringToTop(obj);
+        scene.tweens.killTweensOf(obj);
+        obj.setScale(1);
+        obj.x = x; obj.y = y;
+        scene.children.bringToTop(obj);
     });
 
     scene.input.on('dragend', (p, obj) => {
@@ -113,7 +116,10 @@ function create() {
             });
             initiateAttack(playedData);
         } else {
-            scene.tweens.add({ targets: obj, x: obj.input.dragStartX, y: obj.input.dragStartY, duration: 200 });
+            const returnX = obj.baseX !== undefined ? obj.baseX : obj.input.dragStartX;
+            const returnY = obj.baseY !== undefined ? obj.baseY : obj.input.dragStartY;
+            scene.tweens.add({ targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 200 });
+            resetHandCardsLayout();
         }
     });
 }
