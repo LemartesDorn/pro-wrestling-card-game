@@ -60,8 +60,8 @@ function drawMovesToFive(isInitial = false) {
         { name: 'Crossface', style: 'S', damage: 4, target: 'head' }
     );
 
-    const hasTypedMoves = gameDatabase.moves && gameDatabase.moves.length > 0 && gameDatabase.moves[0].style;
-    const pool = hasTypedMoves ? gameDatabase.moves : fallbackMoves;
+    const hasFullTypedDeck = gameDatabase.moves && gameDatabase.moves.length > 1 && gameDatabase.moves[0].style;
+    const pool = hasFullTypedDeck ? gameDatabase.moves : fallbackMoves;
 
     while (playerHand.length < 5) {
         const randomCard = pool[Math.floor(Math.random() * pool.length)];
