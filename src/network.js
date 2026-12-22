@@ -169,7 +169,7 @@ function setupChannelHandlers(statusMsg) {
         } else if (data.type === 'REMOVE_FINISHERS_FROM_RING') {
             removeFinishersFromRing();
         } else if (data.type === 'DEFENSE_RESPONSE') {
-            if (data.discardedCard) { discardPileData.push(data.discardedCard); updateDiscardText(); }
+            if (data.discardedCard) { discardPileData.push(data.discardedCard); animateCardToDiscard(gameScene, data.discardedCard, 565, 125); updateDiscardText(); }
             if (pendingAttackCard) resolveAttackOnAttackerSide(pendingAttackCard, data.blocked);
         } else if (data.type === 'SYNC_STATE') {
             opponentState = data.senderState;
