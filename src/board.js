@@ -5,9 +5,21 @@ let playerHandGroup = null;
 let playerFinisherCardObj = null;
 let playerHandVisuals = new Array();
 
+let myCharacterCardObj = null;
+let opponentCharacterCardObj = null;
+
 let ringCards = new Array();
 let discardPileData = new Array();
 let discardTextObj = null;
+
+function refreshCharacterCards() {
+    if (!gameScene) return;
+    if (opponentCharacterCardObj) opponentCharacterCardObj.destroy();
+    if (myCharacterCardObj) myCharacterCardObj.destroy();
+
+    opponentCharacterCardObj = createCardVisual(gameScene, 110, 125, { ...opponentCharacterData, cardCategory: 'Character', color: 0x1b4965 }, false);
+    myCharacterCardObj = createCardVisual(gameScene, 110, 560, { ...myCharacterData, cardCategory: 'Character', color: 0x1b4965 }, false);
+}
 
 function renderPlayerHand() {
     if (!gameScene || !playerHandGroup) return;
@@ -28,12 +40,10 @@ function renderPlayerHand() {
         cardObj.baseX = baseX;
         cardObj.baseY = baseY;
 
-        // Эффект при наведении курсора на карту в руке
         cardObj.on('pointerover', () => {
             if (cardObj.input && cardObj.input.dragState > 0) return;
             highlightHandCard(idx);
         });
-
         cardObj.on('pointerout', () => {
             if (cardObj.input && cardObj.input.dragState > 0) return;
             resetHandCardsLayout();
@@ -49,29 +59,12 @@ function highlightHandCard(hoveredIdx) {
     playerHandVisuals.forEach((card, idx) => {
         if (!card || !card.active) return;
         gameScene.tweens.killTweensOf(card);
-
         if (idx === hoveredIdx) {
             gameScene.children.bringToTop(card);
-            gameScene.tweens.add({
-                targets: card,
-                x: card.baseX,
-                y: card.baseY - 22,
-                scaleX: 1.22,
-                scaleY: 1.22,
-                duration: 120,
-                ease: 'Power2'
-            });
+            gameScene.tweens.add({ targets: card, x: card.baseX, y: card.baseY - 22, scaleX: 1.22, scaleY: 1.22, duration: 120, ease: 'Power2' });
         } else {
             const offset = idx < hoveredIdx ? -24 : 24;
-            gameScene.tweens.add({
-                targets: card,
-                x: card.baseX + offset,
-                y: card.baseY,
-                scaleX: 1,
-                scaleY: 1,
-                duration: 120,
-                ease: 'Power2'
-            });
+            gameScene.tweens.add({ targets: card, x: card.baseX + offset, y: card.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
         }
     });
 }
@@ -81,15 +74,7 @@ function resetHandCardsLayout() {
     playerHandVisuals.forEach((card) => {
         if (!card || !card.active || (card.input && card.input.dragState > 0)) return;
         gameScene.tweens.killTweensOf(card);
-        gameScene.tweens.add({
-            targets: card,
-            x: card.baseX,
-            y: card.baseY,
-            scaleX: 1,
-            scaleY: 1,
-            duration: 120,
-            ease: 'Power2'
-        });
+        gameScene.tweens.add({ targets: card, x: card.baseX, y: card.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
     });
 }
 
@@ -115,12 +100,8 @@ function removeFinishersFromRing() {
     ringCards = ringCards.filter((card) => {
         if (card.cardData && card.cardData.cardCategory === 'Finisher') {
             gameScene.tweens.add({
-                targets: card, x: 110, y: 690, scaleX: 0.3, scaleY: 0.3, alpha: 0,
-                duration: 200,
-                onComplete: () => {
-                    card.destroy();
-                    if (playerFinisherCardObj) playerFinisherCardObj.setVisible(true);
-                }
+                targets: card, x: 110, y: 690, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 200,
+                onComplete: () => { card.destroy(); if (playerFinisherCardObj) playerFinisherCardObj.setVisible(true); }
             });
             return false;
         }
@@ -132,17 +113,10 @@ function removeFinishersFromRing() {
 
 function clearRingToDiscard() {
     if (!gameScene || ringCards.length === 0) return;
-
     ringCards.forEach((card) => {
-        if (card.cardData && card.cardData.cardCategory !== 'Finisher') {
-            discardPileData.push(card.cardData);
-        }
-        gameScene.tweens.add({
-            targets: card, x: 902, y: 460, scaleX: 0.4, scaleY: 0.4, alpha: 0,
-            duration: 250, onComplete: () => card.destroy()
-        });
+        if (card.cardData && card.cardData.cardCategory !== 'Finisher') discardPileData.push(card.cardData);
+        gameScene.tweens.add({ targets: card, x: 902, y: 460, scaleX: 0.4, scaleY: 0.4, alpha: 0, duration: 250, onComplete: () => card.destroy() });
     });
-
     ringCards = new Array();
     updateDiscardText();
     syncGameState();
@@ -152,11 +126,10 @@ function renderOpponentHand() {
     if (!gameScene || !opponentHandGroup) return;
     opponentHandGroup.clear(true, true);
     opponentCountText.setText(`Карт: ${opponentHandCount}`);
-
     if (opponentHandCount === 0) return;
+
     const spacing = Math.min(80, 500 / opponentHandCount);
     const startX = 565 - ((opponentHandCount - 1) * spacing) / 2;
-
     for (let i = 0; i < opponentHandCount; i++) {
         const bg = gameScene.add.graphics().fillStyle(0x800808, 1).lineStyle(2, 0xd4af37, 1)
             .fillRoundedRect(-32, -42, 64, 84, 5).strokeRoundedRect(-32, -42, 64, 84, 5);
