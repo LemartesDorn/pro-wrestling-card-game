@@ -1,3 +1,55 @@
+// Плавный показ сыгранной карты по центру экрана на 1 секунду
+function playCardShowcaseAnimation(scene, data, onComplete) {
+    const showcase = scene.add.container(512, 370).setDepth(2400).setScale(0.35);
+
+    const cardBg = scene.add.graphics()
+        .fillStyle(data.color || 0x33333d, 1)
+        .lineStyle(4, 0xd4af37, 1)
+        .fillRoundedRect(-130, -175, 260, 350, 14)
+        .strokeRoundedRect(-130, -175, 260, 350, 14);
+
+    const title = scene.add.text(0, -135, data.name, {
+        fontSize: '20px', fill: '#fff', fontStyle: 'bold', wordWrap: { width: 230 }, align: 'center'
+    }).setOrigin(0.5);
+
+    const cat = scene.add.text(0, -95, `[ ${data.cardCategory || 'Карта'} ]`, {
+        fontSize: '14px', fill: '#ddd'
+    }).setOrigin(0.5);
+
+    let details = [];
+    if (data.damage !== undefined) details.push(`Урон: ${data.damage}`);
+    if (data.target) details.push(`Цель: ${data.target}`);
+    if (data.effect) details.push(`Эффект: ${data.effect}`);
+
+    const detText = scene.add.text(0, 10, details.join('\n\n') || '', {
+        fontSize: '16px', fill: '#ffeb3b', align: 'center', wordWrap: { width: 225 }, lineSpacing: 6
+    }).setOrigin(0.5);
+
+    showcase.add([cardBg, title, cat, detText]);
+    scene.children.bringToTop(showcase);
+
+    // 1. Увеличиваем (150 мс) -> 2. Держим 1000 мс -> 3. Уменьшаем обратно (150 мс)
+    scene.tweens.add({
+        targets: showcase,
+        scaleX: 1, scaleY: 1,
+        duration: 150,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+            scene.time.delayedCall(1000, () => {
+                scene.tweens.add({
+                    targets: showcase,
+                    scaleX: 0.35, scaleY: 0.35, alpha: 0,
+                    duration: 150,
+                    onComplete: () => {
+                        showcase.destroy();
+                        if (onComplete) onComplete();
+                    }
+                });
+            });
+        }
+    });
+}
+
 function openDefenseModal(scene, attackCard) {
     const overlay = scene.add.container(0, 0).setDepth(2500);
     const bg = scene.add.graphics().fillStyle(0x000000, 0.85).fillRect(0, 0, 1024, 768);
@@ -63,11 +115,13 @@ function openCardZoom(scene, data) {
     const overlay = scene.add.container(0, 0).setDepth(3000);
     const bg = scene.add.graphics().fillStyle(0x000000, 0.82).fillRect(0, 0, 1024, 768);
     const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
-    const cardBg = scene.add.graphics().fillStyle(data.color || 0x33333d, 1).lineStyle(4, 0xd4af37, 1)
-        .fillRoundedRect(372, 194, 280, 380, 14).strokeRoundedRect(372, 194, 280, 380, 14);
 
-    const title = scene.add.text(512, 235, data.name, { fontSize: '22px', fill: '#fff', fontStyle: 'bold', wordWrap: { width: 250 }, align: 'center' }).setOrigin(0.5);
-    const cat = scene.add.text(512, 275, `[ ${data.cardCategory || 'Карта'} ]`, { fontSize: '15px', fill: '#ddd' }).setOrigin(0.5);
+    const cardGroup = scene.add.container(512, 384).setScale(0.4);
+    const cardBg = scene.add.graphics().fillStyle(data.color || 0x33333d, 1).lineStyle(4, 0xd4af37, 1)
+        .fillRoundedRect(-140, -190, 280, 380, 14).strokeRoundedRect(-140, -190, 280, 380, 14);
+
+    const title = scene.add.text(0, -149, data.name, { fontSize: '22px', fill: '#fff', fontStyle: 'bold', wordWrap: { width: 250 }, align: 'center' }).setOrigin(0.5);
+    const cat = scene.add.text(0, -109, `[ ${data.cardCategory || 'Карта'} ]`, { fontSize: '15px', fill: '#ddd' }).setOrigin(0.5);
 
     let details = [];
     if (data.style) details.push(`Стиль: ${data.style}`);
@@ -77,12 +131,24 @@ function openCardZoom(scene, data) {
     if (data.condition) details.push(`Условие: ${data.condition}`);
     if (data.effect) details.push(`Эффект: ${data.effect}`);
 
-    const detText = scene.add.text(512, 390, details.join('\n\n') || 'Нет доп. описания', { fontSize: '16px', fill: '#ffeb3b', align: 'center', wordWrap: { width: 245 }, lineSpacing: 6 }).setOrigin(0.5);
-    const hint = scene.add.text(512, 600, 'Нажми в любое место, чтобы закрыть', { fontSize: '14px', fill: '#aaa' }).setOrigin(0.5);
+    const detText = scene.add.text(0, 6, details.join('\n\n') || 'Нет доп. описания', { fontSize: '16px', fill: '#ffeb3b', align: 'center', wordWrap: { width: 245 }, lineSpacing: 6 }).setOrigin(0.5);
+    cardGroup.add([cardBg, title, cat, detText]);
 
-    blocker.on('pointerdown', () => overlay.destroy());
-    overlay.add([bg, blocker, cardBg, title, cat, detText, hint]);
+    const hint = scene.add.text(512, 600, 'Нажми в любое место, чтобы закрыть', { fontSize: '14px', fill: '#aaa' }).setOrigin(0.5);
+    overlay.add([bg, blocker, cardGroup, hint]);
     scene.children.bringToTop(overlay);
+
+    // Плавное увеличение при открытии
+    scene.tweens.add({ targets: cardGroup, scaleX: 1, scaleY: 1, duration: 160, ease: 'Back.easeOut' });
+
+    // Плавное уменьшение при закрытии
+    blocker.on('pointerdown', () => {
+        blocker.disableInteractive();
+        scene.tweens.add({
+            targets: cardGroup, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 140,
+            onComplete: () => overlay.destroy()
+        });
+    });
 }
 
 function openDiscardViewer(scene) {
