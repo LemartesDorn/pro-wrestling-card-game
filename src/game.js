@@ -111,8 +111,12 @@ function create() {
             if (!canWrestlerUseMove(myCharacterData, playedData)) {
                 const stCode = normalizeStyleCode(playedData.style);
                 showNotification(scene, `Твой стиль (${myCharacterData.styleName}) не владеет приёмами ${STYLE_NAMES_RU[stCode] || stCode}!`);
-                scene.tweens.add({ targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 200 });
-                return resetHandCardsLayout();
+                scene.tweens.killTweensOf(obj);
+                scene.tweens.add({
+                    targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 180, ease: 'Power2',
+                    onComplete: () => resetHandCardsLayout()
+                });
+                return;
             }
 
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setVisible(false); }
@@ -123,8 +127,11 @@ function create() {
             });
             initiateAttack(playedData);
         } else {
-            scene.tweens.add({ targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 200 });
-            resetHandCardsLayout();
+            scene.tweens.killTweensOf(obj);
+            scene.tweens.add({
+                targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 180, ease: 'Power2',
+                onComplete: () => resetHandCardsLayout()
+            });
         }
     });
 }
