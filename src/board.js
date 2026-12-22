@@ -3,6 +3,7 @@ let opponentHandGroup = null;
 let opponentCountText = null;
 let playerHandGroup = null;
 let playerFinisherCardObj = null;
+let playerHandVisuals = new Array();
 
 let ringCards = new Array();
 let discardPileData = new Array();
@@ -11,6 +12,7 @@ let discardTextObj = null;
 function renderPlayerHand() {
     if (!gameScene || !playerHandGroup) return;
     playerHandGroup.clear(true, true);
+    playerHandVisuals = new Array();
 
     const count = playerHand.length;
     if (count === 0) return;
@@ -19,9 +21,75 @@ function renderPlayerHand() {
     const startX = 545 - ((count - 1) * spacing) / 2;
 
     playerHand.forEach((cData, idx) => {
-        const cardObj = createCardVisual(gameScene, startX + idx * spacing, 690, cData, true);
+        const baseX = startX + idx * spacing;
+        const baseY = 690;
+        const cardObj = createCardVisual(gameScene, baseX, baseY, cData, true);
         cardObj.handIndex = idx;
+        cardObj.baseX = baseX;
+        cardObj.baseY = baseY;
+
+        // Эффект при наведении курсора на карту в руке
+        cardObj.on('pointerover', () => {
+            if (cardObj.input && cardObj.input.dragState > 0) return;
+            highlightHandCard(idx);
+        });
+
+        cardObj.on('pointerout', () => {
+            if (cardObj.input && cardObj.input.dragState > 0) return;
+            resetHandCardsLayout();
+        });
+
         playerHandGroup.add(cardObj);
+        playerHandVisuals.push(cardObj);
+    });
+}
+
+function highlightHandCard(hoveredIdx) {
+    if (!gameScene) return;
+    playerHandVisuals.forEach((card, idx) => {
+        if (!card || !card.active) return;
+        gameScene.tweens.killTweensOf(card);
+
+        if (idx === hoveredIdx) {
+            gameScene.children.bringToTop(card);
+            gameScene.tweens.add({
+                targets: card,
+                x: card.baseX,
+                y: card.baseY - 22,
+                scaleX: 1.22,
+                scaleY: 1.22,
+                duration: 120,
+                ease: 'Power2'
+            });
+        } else {
+            const offset = idx < hoveredIdx ? -24 : 24;
+            gameScene.tweens.add({
+                targets: card,
+                x: card.baseX + offset,
+                y: card.baseY,
+                scaleX: 1,
+                scaleY: 1,
+                duration: 120,
+                ease: 'Power2'
+            });
+        }
+    });
+}
+
+function resetHandCardsLayout() {
+    if (!gameScene) return;
+    playerHandVisuals.forEach((card) => {
+        if (!card || !card.active || (card.input && card.input.dragState > 0)) return;
+        gameScene.tweens.killTweensOf(card);
+        gameScene.tweens.add({
+            targets: card,
+            x: card.baseX,
+            y: card.baseY,
+            scaleX: 1,
+            scaleY: 1,
+            duration: 120,
+            ease: 'Power2'
+        });
     });
 }
 
