@@ -182,9 +182,15 @@ function setupChannelHandlers(statusMsg) {
         if (data.type === 'ATTACK_DECLARED') {
             const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
             addCardToRing(cardObj);
-            if (data.cardData.cardCategory === 'Move') {
-                openDefenseModal(gameScene, data.cardData);
-            }
+            playCardShowcaseAnimation(gameScene, data.cardData, () => {
+                if (data.cardData.cardCategory === 'Move') {
+                    openDefenseModal(gameScene, data.cardData);
+                }
+            });
+        } else if (data.type === 'REMOVE_FINISHERS_FROM_RING') {
+            removeFinishersFromRing();
+        }
+
         } else if (data.type === 'DEFENSE_RESPONSE') {
             if (data.discardedCard) {
                 discardPileData.push(data.discardedCard);
@@ -206,6 +212,7 @@ function setupChannelHandlers(statusMsg) {
             clearRingToDiscard();
             isMyTurn = true;
             canAttemptPin = false;
+            canAttemptFinisherPin = false;
             pinAttemptedThisTurn = false;
             drawMovesToFive();
             updateAllUI();
