@@ -65,8 +65,16 @@ function openDefenseModal(scene, attackCard) {
         });
         cardBtn.on('pointerdown', (p) => {
             if (!p.leftButtonDown()) return;
-            playerHand.splice(idx, 1); discardPileData.push(cData);
-            renderPlayerHand(); updateDiscardText(); overlay.destroy();
+            const curX = cardBtn.x;
+            const curY = cardBtn.y;
+            playerHand.splice(idx, 1);
+            discardPileData.push(cData);
+            renderPlayerHand();
+            updateDiscardText();
+            overlay.destroy();
+
+            // Запускаем полёт сброшенной карты в сторону зоны сброса
+            animateCardToDiscard(scene, cData, curX, curY);
             sendNetworkData({ type: 'DEFENSE_RESPONSE', blocked: true, discardedCard: cData });
             showNotification(scene, `Атака заблокирована сбросом «${cData.name}»!`);
         });
