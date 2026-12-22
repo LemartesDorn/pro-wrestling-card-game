@@ -28,6 +28,8 @@ function create() {
     canAttemptPin = false;
     pinAttemptedThisTurn = false;
     canAttemptFinisherPin = false;
+    myStyleSelected = false;
+    opponentStyleSelected = false;
 
     scene.input.mouse.disableContextMenu();
 
@@ -55,11 +57,7 @@ function create() {
     createZone(scene, 545, 690, 500, 130, 0x25252b, '');
     createZone(scene, 162, 690, 215, 130, 0x3d2352, '');
 
-    const oppChar = gameDatabase.characters[1] || gameDatabase.characters[0] || { name: 'Рестлер 2', style: 'Luchador' };
-    const myChar = gameDatabase.characters[0] || { name: 'Рестлер 1', style: 'Striker' };
-    createCardVisual(scene, 110, 125, { ...oppChar, cardCategory: 'Character', color: 0x1b4965 }, false);
-    createCardVisual(scene, 110, 560, { ...myChar, cardCategory: 'Character', color: 0x1b4965 }, false);
-
+    refreshCharacterCards();
     initStatusPanels(scene);
     turnTextObj = scene.add.text(110, 212, '', { fontSize: '13px', fontStyle: 'bold', padding: { x: 8, y: 4 }, backgroundColor: '#111' }).setOrigin(0.5);
     createButton(scene, 110, 245, 150, 28, 0x4a5568, 'ЛОГ БОЯ', () => openBattleLogViewer(scene));
@@ -76,7 +74,7 @@ function create() {
     pinButtonObj.setVisible(false);
 
     createButton(scene, 910, 645, 180, 40, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
-        if (!isMyTurn || pendingAttackCard) return showNotification(scene, 'Сейчас нельзя взять карту!');
+        if (!isMyTurn || pendingAttackCard || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя взять карту!');
         const pool = (gameDatabase.hardcore && gameDatabase.hardcore.length > 0) ? gameDatabase.hardcore : new Array({ name: 'Steel Chair', damage: 5, target: 'head' });
         const hCard = pool[Math.floor(Math.random() * pool.length)];
         playerHand.push({ ...hCard, cardCategory: 'Hardcore', color: 0xe63946, uid: Math.random() });
@@ -85,7 +83,7 @@ function create() {
     });
 
     createButton(scene, 910, 705, 180, 46, 0x2e7d32, 'ЗАВЕРШИТЬ ХОД', () => {
-        if (!isMyTurn || pendingAttackCard) return showNotification(scene, 'Дождись завершения приёма!');
+        if (!isMyTurn || pendingAttackCard || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя завершить ход!');
         finishMyTurn();
     });
 
@@ -94,20 +92,29 @@ function create() {
     playerHandGroup = scene.add.group();
 
     drawMovesToFive(true); renderPlayerHand(); updateAllUI();
-    addBattleLog('Матч начался!', false);
+    openStyleSelectionModal(scene);
 
     scene.input.on('drag', (p, obj, x, y) => {
-        if (!isMyTurn || pendingAttackCard || !p.leftButtonDown()) return;
+        if (!isMyTurn || pendingAttackCard || !myStyleSelected || !opponentStyleSelected || !p.leftButtonDown()) return;
         scene.tweens.killTweensOf(obj);
-        obj.setScale(1);
-        obj.x = x; obj.y = y;
+        obj.setScale(1); obj.x = x; obj.y = y;
         scene.children.bringToTop(obj);
     });
 
     scene.input.on('dragend', (p, obj) => {
         if (!isMyTurn || pendingAttackCard) return;
+        const returnX = obj.baseX !== undefined ? obj.baseX : obj.input.dragStartX;
+        const returnY = obj.baseY !== undefined ? obj.baseY : obj.input.dragStartY;
+
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
+            if (!canWrestlerUseMove(myCharacterData, playedData)) {
+                const stCode = normalizeStyleCode(playedData.style);
+                showNotification(scene, `Твой стиль (${myCharacterData.styleName}) не владеет приёмами ${STYLE_NAMES_RU[stCode] || stCode}!`);
+                scene.tweens.add({ targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 200 });
+                return resetHandCardsLayout();
+            }
+
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setVisible(false); }
             else if (obj.handIndex !== undefined) { playerHand.splice(obj.handIndex, 1); renderPlayerHand(); }
 
@@ -116,8 +123,6 @@ function create() {
             });
             initiateAttack(playedData);
         } else {
-            const returnX = obj.baseX !== undefined ? obj.baseX : obj.input.dragStartX;
-            const returnY = obj.baseY !== undefined ? obj.baseY : obj.input.dragStartY;
             scene.tweens.add({ targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 200 });
             resetHandCardsLayout();
         }
