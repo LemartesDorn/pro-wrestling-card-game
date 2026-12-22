@@ -36,6 +36,7 @@ function create() {
     battleLog = [];
     canAttemptPin = false;
     pinAttemptedThisTurn = false;
+    canAttemptFinisherPin = false;
 
     scene.input.mouse.disableContextMenu();
 
@@ -81,7 +82,11 @@ function create() {
 
     createZone(scene, 215, 690, 92, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
 
-    pinButtonObj = createButton(scene, 910, 595, 180, 38, 0xd4af37, 'УДЕРЖАНИЕ (d20)', () => attemptPinfall());
+    // Две независимые кнопки удержания (обычное и пост-финишёрное)
+    finisherPinButtonObj = createButton(scene, 910, 550, 180, 36, 0x9b5de5, 'УДЕРЖАНИЕ (ФИНИШЁР)', () => attemptPinfall(true));
+    finisherPinButtonObj.setVisible(false);
+
+    pinButtonObj = createButton(scene, 910, 595, 180, 36, 0xd4af37, 'УДЕРЖАНИЕ (ОБЫЧНОЕ)', () => attemptPinfall(false));
     pinButtonObj.setVisible(false);
 
     createButton(scene, 910, 645, 180, 40, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
@@ -127,14 +132,13 @@ function create() {
                 playerHand.splice(obj.handIndex, 1);
                 renderPlayerHand();
             } else {
-                // Возвращаем иконку личного финишёра в свой слот, а на ринг выкладываем копию
                 obj.x = 110;
                 obj.y = 690;
             }
 
-            // Создаём независимую карту на Ринге, чтобы она не удалялась при перерисовке руки
             const ringCardVisual = createCardVisual(scene, 512, 370, playedData, false);
             addCardToRing(ringCardVisual);
+            playCardShowcaseAnimation(scene, playedData);
             initiateAttack(playedData);
         } else {
             scene.tweens.add({ targets: obj, x: obj.input.dragStartX, y: obj.input.dragStartY, duration: 200 });
@@ -147,6 +151,7 @@ function finishMyTurn() {
     isMyTurn = false;
     canAttemptPin = false;
     pinAttemptedThisTurn = false;
+    canAttemptFinisherPin = false;
     updateAllUI();
     addBattleLog('Ты завершил ход');
     showNotification(gameScene, 'Ход передан сопернику');
@@ -172,6 +177,11 @@ function renderPlayerHand() {
 
 function addCardToRing(cardObj) {
     ringCards.push(cardObj);
+    arrangeRingCards();
+}
+
+function arrangeRingCards() {
+    if (!gameScene || ringCards.length === 0) return;
     const count = ringCards.length;
     const spacing = Math.min(105, 440 / count);
     const startX = 512 - ((count - 1) * spacing) / 2;
@@ -182,11 +192,29 @@ function addCardToRing(cardObj) {
     });
 }
 
+// Мгновенный возврат финишёра с ринга (без попадания в общий сброс)
+function removeFinishersFromRing() {
+    if (!gameScene) return;
+    ringCards = ringCards.filter((card) => {
+        if (card.cardData && card.cardData.cardCategory === 'Finisher') {
+            gameScene.tweens.add({
+                targets: card, x: 110, y: 690, scaleX: 0.3, scaleY: 0.3, alpha: 0,
+                duration: 200, onComplete: () => card.destroy()
+            });
+            return false;
+        }
+        return true;
+    });
+    arrangeRingCards();
+}
+
 function clearRingToDiscard() {
     if (!gameScene || ringCards.length === 0) return;
 
     ringCards.forEach((card) => {
-        discardPileData.push(card.cardData);
+        if (card.cardData && card.cardData.cardCategory !== 'Finisher') {
+            discardPileData.push(card.cardData);
+        }
         gameScene.tweens.add({
             targets: card, x: 902, y: 460, scaleX: 0.4, scaleY: 0.4, alpha: 0,
             duration: 250, onComplete: () => card.destroy()
