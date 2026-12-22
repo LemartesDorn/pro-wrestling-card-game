@@ -114,7 +114,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
 
     if (isFinisher) {
         canAttemptFinisherPin = true;
-        setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1200);
+        setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
     } else if (cardData.cardCategory === 'Move' && !pinAttemptedThisTurn) canAttemptPin = true;
 
     updateAllUI();
