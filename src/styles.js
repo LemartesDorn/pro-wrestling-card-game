@@ -1,12 +1,19 @@
-const STYLE_NAMES_RU = {
-    A: 'Acrobatic (A)',
-    T: 'Technical (T)',
-    P: 'Power (P)',
-    S: 'Submission (S)'
-};
+const WRESTLING_STYLES_LIST = new Array(
+    { id: 'luchador', name: 'Luchador', styles: { A: 2, T: 0 } },
+    { id: 'high_flyer', name: 'High-Flyer', styles: { A: 1, T: 0, S: 0 } },
+    { id: 'technician', name: 'Technician', styles: { A: 0, T: 1, S: 0 } },
+    { id: 'all_rounder', name: 'All Rounder', styles: { A: 0, T: 0, P: 0, S: 0 } },
+    { id: 'powerhouse', name: 'Powerhouse', styles: { T: 0, P: 1, S: 0 } },
+    { id: 'strong_style', name: 'Strong Style', styles: { T: 1, P: 0, S: 0 } },
+    { id: 'hardcore', name: 'Hardcore', styles: { A: 0, T: 1, P: 0 } },
+    { id: 'submission', name: 'Submission Specialist', styles: { T: 0, S: 1 } },
+    { id: 'strongman', name: 'Strongman', styles: { T: 0, P: 2 } }
+);
 
-let myCharacterData = { name: 'Рестлер 1', styleName: 'All-Rounder', styles: { A: 1, T: 1, P: 0, S: 0 } };
-let opponentCharacterData = { name: 'Рестлер 2', styleName: 'Luchador', styles: { A: 2, T: 0 } };
+let myCharacterData = { name: 'Игрок 1', styleName: 'Не выбран', styles: {} };
+let opponentCharacterData = { name: 'Соперник', styleName: 'Не выбран', styles: {} };
+let myStyleSelected = false;
+let opponentStyleSelected = false;
 
 function normalizeStyleCode(raw) {
     if (!raw) return null;
@@ -18,16 +25,14 @@ function normalizeStyleCode(raw) {
     return null;
 }
 
-// Проверка: может ли персонаж провести этот приём
 function canWrestlerUseMove(charData, cardData) {
     if (!cardData || cardData.cardCategory !== 'Move') return true;
     const moveStyle = normalizeStyleCode(cardData.style);
-    if (!moveStyle) return true; // Приёмы без стиля (например, будущие Signature) доступны всем
+    if (!moveStyle) return true;
     const allowed = (charData && charData.styles) ? charData.styles : {};
     return allowed[moveStyle] !== undefined;
 }
 
-// Получение числового бонуса к урону от стиля персонажа
 function getStyleDamageBonus(charData, cardData) {
     if (!cardData || cardData.cardCategory !== 'Move') return 0;
     const moveStyle = normalizeStyleCode(cardData.style);
@@ -36,7 +41,6 @@ function getStyleDamageBonus(charData, cardData) {
     return Number(allowed[moveStyle]) || 0;
 }
 
-// Форматирование списка стилей для карточки персонажа (например: "A+2, T")
 function formatCharacterStyles(charData) {
     const allowed = (charData && charData.styles) ? charData.styles : {};
     const keys = Object.keys(allowed);
