@@ -1,4 +1,3 @@
-// Плавный показ сыгранной карты по центру экрана на 1 секунду
 function playCardShowcaseAnimation(scene, data, onComplete) {
     const showcase = scene.add.container(512, 370).setDepth(2400).setScale(0.35);
 
@@ -16,7 +15,7 @@ function playCardShowcaseAnimation(scene, data, onComplete) {
         fontSize: '14px', fill: '#ddd'
     }).setOrigin(0.5);
 
-    let details = [];
+    const details = new Array();
     if (data.damage !== undefined) details.push(`Урон: ${data.damage}`);
     if (data.target) details.push(`Цель: ${data.target}`);
     if (data.effect) details.push(`Эффект: ${data.effect}`);
@@ -25,21 +24,20 @@ function playCardShowcaseAnimation(scene, data, onComplete) {
         fontSize: '16px', fill: '#ffeb3b', align: 'center', wordWrap: { width: 225 }, lineSpacing: 6
     }).setOrigin(0.5);
 
-    showcase.add([cardBg, title, cat, detText]);
+    showcase.add(new Array(cardBg, title, cat, detText));
     scene.children.bringToTop(showcase);
 
-    // 1. Увеличиваем (150 мс) -> 2. Держим 1000 мс -> 3. Уменьшаем обратно (150 мс)
     scene.tweens.add({
         targets: showcase,
         scaleX: 1, scaleY: 1,
-        duration: 150,
+        duration: 120,
         ease: 'Back.easeOut',
         onComplete: () => {
-            scene.time.delayedCall(1000, () => {
+            scene.time.delayedCall(650, () => {
                 scene.tweens.add({
                     targets: showcase,
                     scaleX: 0.35, scaleY: 0.35, alpha: 0,
-                    duration: 150,
+                    duration: 120,
                     onComplete: () => {
                         showcase.destroy();
                         if (onComplete) onComplete();
@@ -56,7 +54,7 @@ function openDefenseModal(scene, attackCard) {
     const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
 
     const dmgTokens = playerState.damageTokens || { head: 0, body: 0, arms: 0, legs: 0 };
-    const rawTargets = Array.isArray(attackCard.target) ? attackCard.target : String(attackCard.target || '').split(/[,/]+/);
+    const rawTargets = Array.isArray(attackCard.target) ? attackCard.target : String(attackCard.target || '').split(new RegExp('[,/]+'));
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const baseDmg = Number(attackCard.damage) || 0;
     const hitSummary = targets.map(p => `${baseDmg + (dmgTokens[p] || 0)} в ${PART_NAMES_RU[p]}`).join(', ');
@@ -68,7 +66,7 @@ function openDefenseModal(scene, attackCard) {
         fontSize: '16px', fill: '#fff'
     }).setOrigin(0.5);
 
-    overlay.add([bg, blocker, title, sub]);
+    overlay.add(new Array(bg, blocker, title, sub));
 
     playerHand.forEach((cData, idx) => {
         const x = 512 - ((playerHand.length - 1) * 60) + (idx * 120);
@@ -106,7 +104,7 @@ function openBattleLogViewer(scene) {
     const logContent = recentLogs.length > 0 ? recentLogs.join('\n') : 'Бой только начался, событий пока нет.';
     const logTextObj = scene.add.text(100, 105, logContent, { fontSize: '14px', fill: '#e2e8f0', lineSpacing: 8, wordWrap: { width: 824 } });
 
-    overlay.add([bg, blocker, title, logTextObj]);
+    overlay.add(new Array(bg, blocker, title, logTextObj));
     overlay.add(createButton(scene, 512, 705, 180, 44, 0xc77d1e, 'ЗАКРЫТЬ', () => overlay.destroy()));
     scene.children.bringToTop(overlay);
 }
@@ -123,7 +121,7 @@ function openCardZoom(scene, data) {
     const title = scene.add.text(0, -149, data.name, { fontSize: '22px', fill: '#fff', fontStyle: 'bold', wordWrap: { width: 250 }, align: 'center' }).setOrigin(0.5);
     const cat = scene.add.text(0, -109, `[ ${data.cardCategory || 'Карта'} ]`, { fontSize: '15px', fill: '#ddd' }).setOrigin(0.5);
 
-    let details = [];
+    const details = new Array();
     if (data.style) details.push(`Стиль: ${data.style}`);
     if (data.damage !== undefined) details.push(`Урон: ${data.damage}`);
     if (data.target) details.push(`Цель: ${data.target}`);
@@ -132,20 +130,18 @@ function openCardZoom(scene, data) {
     if (data.effect) details.push(`Эффект: ${data.effect}`);
 
     const detText = scene.add.text(0, 6, details.join('\n\n') || 'Нет доп. описания', { fontSize: '16px', fill: '#ffeb3b', align: 'center', wordWrap: { width: 245 }, lineSpacing: 6 }).setOrigin(0.5);
-    cardGroup.add([cardBg, title, cat, detText]);
+    cardGroup.add(new Array(cardBg, title, cat, detText));
 
     const hint = scene.add.text(512, 600, 'Нажми в любое место, чтобы закрыть', { fontSize: '14px', fill: '#aaa' }).setOrigin(0.5);
-    overlay.add([bg, blocker, cardGroup, hint]);
+    overlay.add(new Array(bg, blocker, cardGroup, hint));
     scene.children.bringToTop(overlay);
 
-    // Плавное увеличение при открытии
-    scene.tweens.add({ targets: cardGroup, scaleX: 1, scaleY: 1, duration: 160, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: cardGroup, scaleX: 1, scaleY: 1, duration: 150, ease: 'Back.easeOut' });
 
-    // Плавное уменьшение при закрытии
     blocker.on('pointerdown', () => {
         blocker.disableInteractive();
         scene.tweens.add({
-            targets: cardGroup, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 140,
+            targets: cardGroup, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 130,
             onComplete: () => overlay.destroy()
         });
     });
@@ -157,7 +153,7 @@ function openDiscardViewer(scene) {
     const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
     const title = scene.add.text(512, 60, `КАРТЫ В СБРОСЕ (${discardPileData.length})`, { fontSize: '22px', fill: '#d4af37', fontStyle: 'bold' }).setOrigin(0.5);
 
-    overlay.add([bg, blocker, title]);
+    overlay.add(new Array(bg, blocker, title));
     if (discardPileData.length === 0) {
         overlay.add(scene.add.text(512, 350, 'Сброс пока пуст', { fontSize: '18px', fill: '#aaa' }).setOrigin(0.5));
     } else {
@@ -175,6 +171,6 @@ function showMatchOverModal(scene, title, reason) {
     const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
     const t1 = scene.add.text(512, 320, title, { fontSize: '34px', fill: '#d4af37', fontStyle: 'bold' }).setOrigin(0.5);
     const t2 = scene.add.text(512, 380, reason, { fontSize: '18px', fill: '#fff', align: 'center' }).setOrigin(0.5);
-    overlay.add([bg, blocker, t1, t2]);
+    overlay.add(new Array(bg, blocker, t1, t2));
     scene.children.bringToTop(overlay);
 }
