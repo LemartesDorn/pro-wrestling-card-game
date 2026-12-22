@@ -1,12 +1,12 @@
 const MAX_PART_HP = { head: 10, body: 20, arms: 10, legs: 10 };
 const PART_NAMES_RU = { head: 'Голову', body: 'Тело', arms: 'Руки', legs: 'Ноги' };
 
-let playerHand = [];
+let playerHand = new Array();
 let canAttemptPin = false;
 let pinAttemptedThisTurn = false;
 let pendingAttackCard = null;
 let noDisqualification = false;
-let battleLog = [];
+let battleLog = new Array();
 
 function createInitialWrestlerState() {
     return {
@@ -51,7 +51,12 @@ function normalizeTargetPart(raw) {
 function drawMovesToFive(isInitial = false) {
     const pool = (gameDatabase.moves && gameDatabase.moves.length > 0)
         ? gameDatabase.moves
-        : [{ name: 'Chop', damage: 3, target: 'body' }, { name: 'Clothesline', damage: 4, target: 'head' }];
+        : new Array(
+            { name: 'Hurricanrana', style: 'A', damage: 3, target: 'head' },
+            { name: 'Arm Bar', style: 'T', damage: 3, target: 'arms' },
+            { name: 'Powerbomb', style: 'P', damage: 5, target: 'body' },
+            { name: 'Figure Four', style: 'S', damage: 4, target: 'legs' }
+        );
     while (playerHand.length < 5) {
         const randomCard = pool[Math.floor(Math.random() * pool.length)];
         playerHand.push({ ...randomCard, cardCategory: 'Move', color: 0xc77d1e, uid: Math.random() });
@@ -61,14 +66,17 @@ function drawMovesToFive(isInitial = false) {
 
 function initiateAttack(cardData) {
     pendingAttackCard = cardData;
+    const styleBonus = getStyleDamageBonus(myCharacterData, cardData);
+    const enrichedCard = { ...cardData, effectiveBaseDamage: (Number(cardData.damage) || 0) + styleBonus };
+
     addBattleLog(`Ты проводишь приём «${cardData.name}»`);
-    if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(cardData);
+    if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(enrichedCard);
     if (cardData.cardCategory === 'Move') {
         showNotification(gameScene, 'Ожидание реакции соперника...');
-        sendNetworkData({ type: 'ATTACK_DECLARED', cardData });
+        sendNetworkData({ type: 'ATTACK_DECLARED', cardData: enrichedCard });
     } else {
-        sendNetworkData({ type: 'ATTACK_DECLARED', cardData });
-        resolveAttackOnAttackerSide(cardData, false);
+        sendNetworkData({ type: 'ATTACK_DECLARED', cardData: enrichedCard });
+        resolveAttackOnAttackerSide(enrichedCard, false);
     }
 }
 
@@ -87,15 +95,17 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - 1);
     }
 
-    const rawTargets = Array.isArray(cardData.target) ? cardData.target : String(cardData.target || '').split(/[,/]+/);
+    const rawTargets = Array.isArray(cardData.target) ? cardData.target : String(cardData.target || '').split(new RegExp('[,/]+'));
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const had3HeadDmgTokens = opponentState.damageTokens.head >= 3;
-    const baseDmg = Number(cardData.damage) || 0;
+    const styleBonus = getStyleDamageBonus(myCharacterData, cardData);
+    const baseDmg = (Number(cardData.damage) || 0) + styleBonus;
 
     targets.forEach(part => {
         const totalDmg = baseDmg + opponentState.damageTokens[part];
         opponentState.parts[part] = Math.max(0, opponentState.parts[part] - totalDmg);
-        addBattleLog(`Урон ${totalDmg} в ${PART_NAMES_RU[part]} соперника (осталось HP: ${opponentState.parts[part]})`);
+        const bonusNote = styleBonus > 0 ? ` (вкл. +${styleBonus} от стиля)` : '';
+        addBattleLog(`Урон ${totalDmg}${bonusNote} в ${PART_NAMES_RU[part]} соперника (осталось HP: ${opponentState.parts[part]})`);
 
         if (opponentState.parts[part] <= 0) {
             if (opponentState.damageTokens[part] < 3) {
@@ -157,7 +167,7 @@ function attemptPinfall(isPostFinisher = false) {
     if (r.raw === 20) {
         setTimeout(() => {
             showNotification(gameScene, 'РЕВЕРС (20)! Сброс руки, моментума и хода!');
-            playerHand.forEach(c => discardPileData.push(c)); playerHand = []; playerState.momentum = 0;
+            playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
             renderPlayerHand(); updateDiscardText(); finishMyTurn();
         }, 1200);
     } else if (r.total <= oppFat) setTimeout(() => endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! (${r.total} <= ${oppFat})`), 1000);
