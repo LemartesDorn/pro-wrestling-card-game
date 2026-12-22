@@ -75,9 +75,20 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     const type = scene.add.text(0, 46, typeLabel, { fontSize: '9px', fill: isUsable ? '#ddd' : '#d9534f' }).setOrigin(0.5);
     c.add(new Array(bg, title, stats, type));
 
-    c.setInteractive({ useHandCursor: isDraggable });
-    if (isDraggable) scene.input.setDraggable(c);
-    c.on('pointerdown', (p) => { if (p.rightButtonDown()) openCardZoom(scene, data); });
+    // Разрешаем перетаскивание ТОЛЬКО если карта подходит персонажу по стилю
+    const allowDrag = isDraggable && isUsable;
+    c.setInteractive({ useHandCursor: allowDrag });
+    if (allowDrag) scene.input.setDraggable(c);
+
+    c.on('pointerdown', (p) => {
+        if (p.rightButtonDown()) {
+            openCardZoom(scene, data);
+        } else if (p.leftButtonDown() && isDraggable && !isUsable && isMyTurn) {
+            const stCode = normalizeStyleCode(data.style);
+            showNotification(scene, `Твой стиль (${myCharacterData.styleName}) не владеет приёмами ${STYLE_NAMES_RU[stCode] || stCode}!`);
+        }
+    });
+
     scene.children.bringToTop(c);
     return c;
 }
