@@ -17,8 +17,8 @@ function refreshCharacterCards() {
     if (opponentCharacterCardObj) opponentCharacterCardObj.destroy();
     if (myCharacterCardObj) myCharacterCardObj.destroy();
 
-    opponentCharacterCardObj = createCardVisual(gameScene, 110, 125, { ...opponentCharacterData, cardCategory: 'Character', color: 0x1b4965 }, false);
-    myCharacterCardObj = createCardVisual(gameScene, 110, 560, { ...myCharacterData, cardCategory: 'Character', color: 0x1b4965 }, false);
+    opponentCharacterCardObj = createCardVisual(gameScene, 110, 125, { ...opponentCharacterData, ownerLabel: 'СОПЕРНИК', cardCategory: 'Character', color: 0x1b4965 }, false);
+    myCharacterCardObj = createCardVisual(gameScene, 110, 560, { ...myCharacterData, ownerLabel: 'ТЫ', cardCategory: 'Character', color: 0x1b4965 }, false);
 }
 
 function renderPlayerHand() {
