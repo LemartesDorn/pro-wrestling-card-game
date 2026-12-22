@@ -1,3 +1,51 @@
+let playerStatusTextObj = null;
+let opponentStatusTextObj = null;
+let pinButtonObj = null;
+let finisherPinButtonObj = null;
+
+function updateAllUI() {
+    updateTurnIndicator();
+    updateStatusPanels();
+    renderOpponentHand();
+    updatePinButtons();
+}
+
+function updateTurnIndicator() {
+    if (!turnTextObj) return;
+    if (!myStyleSelected || !opponentStyleSelected) {
+        turnTextObj.setText('ВЫБОР СТИЛЕЙ...');
+        turnTextObj.setFill('#ffeb3b');
+        return;
+    }
+    turnTextObj.setText(isMyTurn ? 'СЕЙЧАС ТВОЙ ХОД' : 'ХОД СОПЕРНИКА...');
+    turnTextObj.setFill(isMyTurn ? '#00ff66' : '#ff5555');
+}
+
+function updatePinButtons() {
+    if (pinButtonObj) pinButtonObj.setVisible(isMyTurn && canAttemptPin);
+    if (finisherPinButtonObj) finisherPinButtonObj.setVisible(isMyTurn && canAttemptFinisherPin);
+}
+
+function updateDiscardText() {
+    if (discardTextObj) discardTextObj.setText(`ОБЩИЙ СБРОС\n(${discardPileData.length})\n[Нажми]`);
+}
+
+function showNotification(scene, msg) {
+    const note = scene.add.text(512, 230, msg, {
+        fontSize: '16px', fill: '#ffeb3b', backgroundColor: '#000', padding: { x: 12, y: 6 }, fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(1500);
+    scene.tweens.add({ targets: note, alpha: 0, y: 195, duration: 2600, onComplete: () => note.destroy() });
+}
+
+function createButton(scene, x, y, w, h, color, text, cb) {
+    const c = scene.add.container(x, y).setSize(w, h);
+    const bg = scene.add.graphics().fillStyle(color, 1).lineStyle(2, 0xffffff, 0.8)
+        .fillRoundedRect(-w / 2, -h / 2, w, h, 6).strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
+    c.add(new Array(bg, scene.add.text(0, 0, text, { fontSize: '11px', fill: '#fff', fontStyle: 'bold', align: 'center' }).setOrigin(0.5)));
+    c.setInteractive({ useHandCursor: true }).on('pointerdown', (p) => { if (p.leftButtonDown()) cb(); });
+    return c;
+}
+
 function createCardVisual(scene, x, y, data, isDraggable) {
     const c = scene.add.container(x, y).setSize(95, 125);
     c.cardData = data;
@@ -5,16 +53,14 @@ function createCardVisual(scene, x, y, data, isDraggable) {
 
     const bg = scene.add.graphics()
         .fillStyle(data.color || 0x555555, 1).lineStyle(2, isUsable ? 0xffffff : 0x777777, 1)
-        .fillRoundedRect(-47, -62, 95, 125, 6)
-        .strokeRoundedRect(-47, -62, 95, 125, 6);
+        .fillRoundedRect(-47, -62, 95, 125, 6).strokeRoundedRect(-47, -62, 95, 125, 6);
 
     const titleText = data.cardCategory === 'Character' ? (data.styleName || data.name) : data.name;
     const title = scene.add.text(0, -40, titleText, { fontSize: '11px', fill: '#fff', fontStyle: 'bold', wordWrap: { width: 85 }, align: 'center' }).setOrigin(0.5);
 
     let mid = '';
-    if (data.cardCategory === 'Character') {
-        mid = `${formatCharacterStyles(data)}`;
-    } else if (data.damage !== undefined) {
+    if (data.cardCategory === 'Character') mid = `${formatCharacterStyles(data)}`;
+    else if (data.damage !== undefined) {
         const styleTag = data.style ? ` [${data.style}]` : '';
         mid = `DMG: ${data.damage}${styleTag}\n[${data.target || '-'}]`;
     }
@@ -25,11 +71,39 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     c.add(new Array(bg, title, stats, type));
 
     if (!isUsable && isDraggable) c.setAlpha(0.6);
-
     c.setInteractive({ useHandCursor: isDraggable });
     if (isDraggable) scene.input.setDraggable(c);
     c.on('pointerdown', (p) => { if (p.rightButtonDown()) openCardZoom(scene, data); });
-
     scene.children.bringToTop(c);
     return c;
+}
+
+function createZone(scene, x, y, w, h, color, title) {
+    scene.add.graphics().fillStyle(color, 0.3).lineStyle(2, color, 1)
+        .fillRoundedRect(x - w / 2, y - h / 2, w, h, 4).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 4);
+    if (title) scene.add.text(x, y, title, { fontSize: '12px', fill: '#fff', align: 'center', opacity: 0.6 }).setOrigin(0.5);
+    return new Phaser.Geom.Rectangle(x - w / 2, y - h / 2, w, h);
+}
+
+function formatStatusString(state) {
+    const fatigue = getFatigue(state);
+    const injCount = getInjuryCount(state);
+    const bleed = state.bleeding ? 'КРОВЬ: ДА (+1)' : 'КРОВЬ: НЕТ';
+    const d = state.damageTokens || { head: 0, body: 0, arms: 0, legs: 0 };
+    const i = state.injuries || { head: false, body: false, arms: false, legs: false };
+
+    const l1 = `УСТАЛОСТЬ: ${fatigue}  |  ТРАВМЫ: ${injCount} (+${injCount} к d20)  |  МОМЕНТУМ: ${state.momentum}/10  |  ${bleed}`;
+    const l2 = `HP [Повр. / Травма]:  Голова: ${state.parts.head} [${d.head}/3${i.head ? ' ТРАВМА' : ''}]  |  Тело: ${state.parts.body} [${d.body}/3${i.body ? ' ТРАВМА' : ''}]  |  Руки: ${state.parts.arms} [${d.arms}/3${i.arms ? ' ТРАВМА' : ''}]  |  Ноги: ${state.parts.legs} [${d.legs}/3${i.legs ? ' ТРАВМА' : ''}]`;
+    return `${l1}\n${l2}`;
+}
+
+function initStatusPanels(scene) {
+    const style = { fontSize: '12px', fill: '#00ffcc', fontStyle: 'bold', backgroundColor: '#111116', padding: { x: 10, y: 6 }, align: 'center', lineSpacing: 4 };
+    opponentStatusTextObj = scene.add.text(565, 38, formatStatusString(opponentState), style).setOrigin(0.5);
+    playerStatusTextObj = scene.add.text(565, 550, formatStatusString(playerState), style).setOrigin(0.5);
+}
+
+function updateStatusPanels() {
+    if (opponentStatusTextObj) opponentStatusTextObj.setText(formatStatusString(opponentState));
+    if (playerStatusTextObj) playerStatusTextObj.setText(formatStatusString(playerState));
 }
