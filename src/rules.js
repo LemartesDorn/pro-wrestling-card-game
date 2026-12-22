@@ -13,8 +13,7 @@ function createInitialWrestlerState() {
         parts: { head: 10, body: 20, arms: 10, legs: 10 },
         damageTokens: { head: 0, body: 0, arms: 0, legs: 0 },
         injuries: { head: false, body: false, arms: false, legs: false },
-        momentum: 0,
-        bleeding: false
+        momentum: 0, bleeding: false
     };
 }
 
@@ -31,16 +30,13 @@ function getFatigue(state) {
 function rollD20WithPenalty(rollerState) {
     const raw = Math.floor(Math.random() * 20) + 1;
     const penalty = getInjuryCount(rollerState);
-    const total = raw + penalty;
-    return { raw, penalty, total };
+    return { raw, penalty, total: raw + penalty };
 }
 
 function addBattleLog(text, sync = true) {
     const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     battleLog.push(`[${time}] ${text}`);
-    if (sync) {
-        sendNetworkData({ type: 'LOG_EVENT', msg: text, addToLog: true });
-    }
+    if (sync) sendNetworkData({ type: 'LOG_EVENT', msg: text, addToLog: true });
 }
 
 function normalizeTargetPart(raw) {
@@ -55,29 +51,18 @@ function normalizeTargetPart(raw) {
 function drawMovesToFive(isInitial = false) {
     const pool = (gameDatabase.moves && gameDatabase.moves.length > 0)
         ? gameDatabase.moves
-        : [
-            { name: 'Chop', damage: 3, target: 'body' },
-            { name: 'Clothesline', damage: 4, target: 'head' },
-            { name: 'Arm Drag', damage: 3, target: 'arms' },
-            { name: 'Low Kick', damage: 3, target: 'legs' },
-            { name: 'Body Slam', damage: 5, target: 'body' }
-        ];
-
+        : [{ name: 'Chop', damage: 3, target: 'body' }, { name: 'Clothesline', damage: 4, target: 'head' }];
     while (playerHand.length < 5) {
         const randomCard = pool[Math.floor(Math.random() * pool.length)];
         playerHand.push({ ...randomCard, cardCategory: 'Move', color: 0xc77d1e, uid: Math.random() });
     }
-
-    if (!isInitial) {
-        renderPlayerHand();
-        syncGameState();
-    }
+    if (!isInitial) { renderPlayerHand(); syncGameState(); }
 }
 
 function initiateAttack(cardData) {
     pendingAttackCard = cardData;
     addBattleLog(`Ты проводишь приём «${cardData.name}»`);
-
+    if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(cardData);
     if (cardData.cardCategory === 'Move') {
         showNotification(gameScene, 'Ожидание реакции соперника...');
         sendNetworkData({ type: 'ATTACK_DECLARED', cardData });
@@ -89,21 +74,20 @@ function initiateAttack(cardData) {
 
 function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     pendingAttackCard = null;
-
+    const isFinisher = cardData.cardCategory === 'Finisher';
     if (wasBlocked) {
         showNotification(gameScene, 'Соперник заблокировал приём!');
         addBattleLog(`Соперник заблокировал приём «${cardData.name}» сбросом карты`);
-        syncGameState();
-        return;
+        return syncGameState();
     }
 
-    playerState.momentum = Math.min(10, playerState.momentum + 1);
-    opponentState.momentum = Math.max(0, opponentState.momentum - 1);
+    if (isFinisher) playerState.momentum = 0;
+    else {
+        playerState.momentum = Math.min(10, playerState.momentum + 1);
+        if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - 1);
+    }
 
-    const rawTargets = Array.isArray(cardData.target)
-        ? cardData.target
-        : String(cardData.target || '').split(/[,/]+/);
-
+    const rawTargets = Array.isArray(cardData.target) ? cardData.target : String(cardData.target || '').split(/[,/]+/);
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const had3HeadDmgTokens = opponentState.damageTokens.head >= 3;
     const baseDmg = Number(cardData.damage) || 0;
@@ -117,94 +101,67 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
             if (opponentState.damageTokens[part] < 3) {
                 opponentState.damageTokens[part] += 1;
                 opponentState.parts[part] = MAX_PART_HP[part];
-                addBattleLog(`Соперник получает жетон повреждения (${opponentState.damageTokens[part]}/3) на ${PART_NAMES_RU[part]}!`);
+                addBattleLog(`Жетон повреждения (${opponentState.damageTokens[part]}/3) на ${PART_NAMES_RU[part]}!`);
             } else {
                 opponentState.parts[part] = 0;
                 if (!opponentState.injuries[part]) {
                     opponentState.injuries[part] = true;
-                    addBattleLog(`КРИТИЧЕСКОЕ ПОВРЕЖДЕНИЕ! Соперник получает ЖЕТОН ТРАВМЫ на ${PART_NAMES_RU[part]} (+1 к d20)!`);
+                    addBattleLog(`ЖЕТОН ТРАВМЫ на ${PART_NAMES_RU[part]} (+1 к d20)!`);
                 }
             }
         }
     });
 
-    // Открываем удержание, только если в этот ход его ещё не пытались провести
-    if (!pinAttemptedThisTurn && (cardData.cardCategory === 'Move' || cardData.cardCategory === 'Finisher')) {
-        canAttemptPin = true;
-    }
+    if (isFinisher) {
+        canAttemptFinisherPin = true;
+        setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1200);
+    } else if (cardData.cardCategory === 'Move' && !pinAttemptedThisTurn) canAttemptPin = true;
 
     updateAllUI();
     syncGameState();
+    checkPostHitRolls(targets, had3HeadDmgTokens, cardData.cardCategory);
+}
 
+function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
     if (targets.includes('head') && had3HeadDmgTokens) {
-        const rollObj = rollD20WithPenalty(playerState);
-        const isKo = rollObj.total <= 10;
-        const penStr = rollObj.penalty > 0 ? ` (${rollObj.raw} + ${rollObj.penalty} травм)` : '';
-        const msg = `БРОСОК НА НОКАУТ (d20): ${rollObj.total}${penStr}! ${isKo ? 'НОКАУТ!' : 'Соперник устоял!'}`;
-        showNotification(gameScene, msg);
-        addBattleLog(msg);
-
+        const r = rollD20WithPenalty(playerState);
+        const isKo = r.total <= 10;
+        const msg = `БРОСОК НА НОКАУТ (d20): ${r.total}! ${isKo ? 'НОКАУТ!' : 'Соперник устоял!'}`;
+        showNotification(gameScene, msg); addBattleLog(msg);
         if (isKo) {
-            if (!noDisqualification) {
-                endMatch('ПОБЕДА НОКАУТОМ!', 'Ты нокаутировал соперника!');
-            } else {
-                opponentState.momentum = 0;
-                drawMovesToFive();
-                sendNetworkData({ type: 'KO_NO_DQ_PENALTY' });
-                syncGameState();
-            }
-            return;
+            if (!noDisqualification) return endMatch('ПОБЕДА НОКАУТОМ!', 'Ты нокаутировал соперника!');
+            opponentState.momentum = 0; drawMovesToFive();
+            sendNetworkData({ type: 'KO_NO_DQ_PENALTY' }); syncGameState();
         }
     }
-
-    if (cardData.cardCategory === 'Hardcore') {
-        const rollObj = rollD20WithPenalty(playerState);
-        const isDq = rollObj.total >= 11;
-        const penStr = rollObj.penalty > 0 ? ` (${rollObj.raw} + ${rollObj.penalty} травм)` : '';
-        const msg = `DQ-БРОСОК ПОСЛЕ ХАРДКОРА (d20): ${rollObj.total}${penStr}! ${isDq ? 'ДИСКВАЛИФИКАЦИЯ!' : 'Рефери не заметил!'}`;
-        showNotification(gameScene, msg);
-        addBattleLog(msg);
-
-        if (isDq) {
-            endMatch('ДИСКВАЛИФИКАЦИЯ!', 'Рефери дисквалифицировал тебя за запрещённый приём!');
-        }
+    if (category === 'Hardcore') {
+        const r = rollD20WithPenalty(playerState);
+        const isDq = r.total >= 11;
+        const msg = `DQ-БРОСОК (d20): ${r.total}! ${isDq ? 'ДИСКВАЛИФИКАЦИЯ!' : 'Рефери не заметил!'}`;
+        showNotification(gameScene, msg); addBattleLog(msg);
+        if (isDq) endMatch('ДИСКВАЛИФИКАЦИЯ!', 'Рефери дисквалифицировал тебя!');
     }
 }
 
-function attemptPinfall() {
-    if (!isMyTurn || !canAttemptPin || pinAttemptedThisTurn) return;
-    canAttemptPin = false;
-    pinAttemptedThisTurn = true;
-    updatePinButton();
+function attemptPinfall(isPostFinisher = false) {
+    if (!isMyTurn) return;
+    if (isPostFinisher) { if (!canAttemptFinisherPin) return; canAttemptFinisherPin = false; }
+    else { if (!canAttemptPin || pinAttemptedThisTurn) return; canAttemptPin = false; pinAttemptedThisTurn = true; }
+    updatePinButtons();
 
-    const rollObj = rollD20WithPenalty(playerState);
-    const oppFatigue = getFatigue(opponentState);
-    const penStr = rollObj.penalty > 0 ? ` (${rollObj.raw} + ${rollObj.penalty} травм)` : '';
-    const msg = `УДЕРЖАНИЕ (d20): ${rollObj.total}${penStr} (Усталость соперника: ${oppFatigue})`;
-    showNotification(gameScene, msg);
-    addBattleLog(msg);
+    const r = rollD20WithPenalty(playerState);
+    const oppFat = getFatigue(opponentState);
+    const msg = `${isPostFinisher ? 'ПОСТ-ФИНИШЁР УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ'} (d20): ${r.total} (Усталость: ${oppFat})`;
+    showNotification(gameScene, msg); addBattleLog(msg);
 
-    if (rollObj.raw === 20) {
+    if (r.raw === 20) {
         setTimeout(() => {
-            showNotification(gameScene, 'РЕВЕРС (20)! Ты теряешь руку, моментум и ход!');
-            addBattleLog('Критическая неудача (20) при удержании — РЕВЕРС!');
-            playerHand.forEach(c => discardPileData.push(c));
-            playerHand = [];
-            playerState.momentum = 0;
-            renderPlayerHand();
-            updateDiscardText();
-            finishMyTurn();
+            showNotification(gameScene, 'РЕВЕРС (20)! Сброс руки, моментума и хода!');
+            playerHand.forEach(c => discardPileData.push(c)); playerHand = []; playerState.momentum = 0;
+            renderPlayerHand(); updateDiscardText(); finishMyTurn();
         }, 1200);
-    } else if (rollObj.total <= oppFatigue) {
-        setTimeout(() => {
-            endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! Успешное удержание (${rollObj.total} <= ${oppFatigue})!`);
-        }, 1000);
-    } else {
-        setTimeout(() => {
-            showNotification(gameScene, 'ВЫРВАЛСЯ! Матч продолжается.');
-            addBattleLog('Соперник вырвался из удержания');
-        }, 1000);
-    }
+    } else if (r.total <= oppFat) setTimeout(() => endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! (${r.total} <= ${oppFat})`), 1000);
+    else setTimeout(() => showNotification(gameScene, 'ВЫРВАЛСЯ! Матч продолжается.'), 1000);
 }
 
 function endMatch(title, reason) {
