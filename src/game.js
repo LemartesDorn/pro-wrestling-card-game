@@ -103,19 +103,13 @@ function create() {
 
     scene.input.on('dragend', (p, obj) => {
         if (!isMyTurn || pendingAttackCard) return;
-        const returnX = obj.baseX !== undefined ? obj.baseX : obj.input.dragStartX;
-        const returnY = obj.baseY !== undefined ? obj.baseY : obj.input.dragStartY;
 
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
             if (!canWrestlerUseMove(myCharacterData, playedData)) {
                 const stCode = normalizeStyleCode(playedData.style);
                 showNotification(scene, `Твой стиль (${myCharacterData.styleName}) не владеет приёмами ${STYLE_NAMES_RU[stCode] || stCode}!`);
-                scene.tweens.killTweensOf(obj);
-                scene.tweens.add({
-                    targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 180, ease: 'Power2',
-                    onComplete: () => resetHandCardsLayout()
-                });
+                renderPlayerHand();
                 return;
             }
 
@@ -127,11 +121,11 @@ function create() {
             });
             initiateAttack(playedData);
         } else {
-            scene.tweens.killTweensOf(obj);
-            scene.tweens.add({
-                targets: obj, x: returnX, y: returnY, scaleX: 1, scaleY: 1, duration: 180, ease: 'Power2',
-                onComplete: () => resetHandCardsLayout()
-            });
+            if (obj.isFinisherSlot) {
+                obj.x = 110; obj.y = 690; obj.setScale(1);
+            } else {
+                renderPlayerHand();
+            }
         }
     });
 }
