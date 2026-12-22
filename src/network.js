@@ -157,9 +157,9 @@ function setupChannelHandlers(statusMsg) {
         if (!gameScene) return;
 
         if (data.type === 'ATTACK_DECLARED') {
-            const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
-            addCardToRing(cardObj);
             playCardShowcaseAnimation(gameScene, data.cardData, () => {
+                const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
+                addCardToRing(cardObj);
                 if (data.cardData.cardCategory === 'Move') openDefenseModal(gameScene, data.cardData);
             });
         } else if (data.type === 'REMOVE_FINISHERS_FROM_RING') {
