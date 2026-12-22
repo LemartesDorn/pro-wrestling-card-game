@@ -49,14 +49,20 @@ function normalizeTargetPart(raw) {
 }
 
 function drawMovesToFive(isInitial = false) {
-    const pool = (gameDatabase.moves && gameDatabase.moves.length > 0)
-        ? gameDatabase.moves
-        : new Array(
-            { name: 'Hurricanrana', style: 'A', damage: 3, target: 'head' },
-            { name: 'Arm Bar', style: 'T', damage: 3, target: 'arms' },
-            { name: 'Powerbomb', style: 'P', damage: 5, target: 'body' },
-            { name: 'Figure Four', style: 'S', damage: 4, target: 'legs' }
-        );
+    const fallbackMoves = new Array(
+        { name: 'Hurricanrana', style: 'A', damage: 3, target: 'head' },
+        { name: 'Moonsault', style: 'A', damage: 4, target: 'body' },
+        { name: 'Arm Bar', style: 'T', damage: 3, target: 'arms' },
+        { name: 'German Suplex', style: 'T', damage: 4, target: 'head' },
+        { name: 'Powerbomb', style: 'P', damage: 5, target: 'body' },
+        { name: 'Clothesline', style: 'P', damage: 4, target: 'head' },
+        { name: 'Figure Four', style: 'S', damage: 4, target: 'legs' },
+        { name: 'Crossface', style: 'S', damage: 4, target: 'head' }
+    );
+
+    const hasTypedMoves = gameDatabase.moves && gameDatabase.moves.length > 0 && gameDatabase.moves[0].style;
+    const pool = hasTypedMoves ? gameDatabase.moves : fallbackMoves;
+
     while (playerHand.length < 5) {
         const randomCard = pool[Math.floor(Math.random() * pool.length)];
         playerHand.push({ ...randomCard, cardCategory: 'Move', color: 0xc77d1e, uid: Math.random() });
