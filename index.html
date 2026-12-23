@@ -19,28 +19,26 @@
             z-index: 100;
         }
         .lobby-box {
-            background: #1e1e26; padding: 25px 35px; border-radius: 12px;
-            border: 2px solid #d4af37; text-align: center; max-width: 500px; width: 92%;
+            background: #1e1e26; padding: 30px 40px; border-radius: 12px;
+            border: 2px solid #d4af37; text-align: center; max-width: 440px; width: 90%;
         }
-        .lobby-box h1 { margin-top: 0; color: #d4af37; font-size: 22px; text-transform: uppercase; }
+        .lobby-box h1 { margin-top: 0; color: #d4af37; font-size: 24px; text-transform: uppercase; }
         .btn {
-            background: #c77d1e; color: #fff; border: none; padding: 11px 16px;
+            background: #c77d1e; color: #fff; border: none; padding: 12px 18px;
             font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer;
             width: 100%; margin: 8px 0; transition: background 0.2s;
         }
         .btn:hover { background: #e08e24; }
         .btn-host { background: #2b6cb0; }
         .btn-host:hover { background: #3182ce; }
-        .btn-small {
-            width: auto; padding: 10px 12px; margin: 0; font-size: 13px; background: #4a5568; white-space: nowrap;
+        .btn-small { width: auto; padding: 11px 14px; margin: 0; font-size: 13px; background: #4a5568; }
+        .row-flex { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+        input[type="text"] {
+            flex: 1; background: #121216; color: #00ffcc; border: 1px solid #4a5568;
+            border-radius: 6px; padding: 10px; font-size: 18px; font-weight: bold;
+            text-align: center; letter-spacing: 2px; text-transform: uppercase;
         }
-        .btn-small:hover { background: #718096; }
-        .row-flex { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
-        textarea {
-            flex: 1; background: #121216; color: #fff; border: 1px solid #4a5568;
-            border-radius: 6px; padding: 6px; font-size: 12px; resize: none;
-        }
-        #status-msg { margin-top: 12px; font-size: 14px; color: #00ffcc; min-height: 20px; }
+        #status-msg { margin-top: 15px; font-size: 14px; color: #00ffcc; min-height: 22px; }
     </style>
 </head>
 <body>
@@ -49,32 +47,19 @@
         <div class="lobby-box">
             <h1>Wrestling Card Game</h1>
             
-            <button id="btn-create-room" class="btn btn-host">1. Создать матч (Хост)</button>
-            <div class="row-flex">
-                <textarea id="host-offer-out" rows="2" readonly placeholder="Тут появится код приглашения..." style="color:#00ffcc;"></textarea>
-                <button id="btn-copy-offer" class="btn btn-small">Копировать</button>
-            </div>
-            
-            <div id="host-answer-block" style="display:none; margin-top:10px;">
-                <div class="row-flex">
-                    <textarea id="host-answer-in" rows="2" placeholder="Вставь сюда ответный код от друга..."></textarea>
-                    <button id="btn-paste-answer" class="btn btn-small">Вставить</button>
-                </div>
-                <button id="btn-host-connect" class="btn" style="background:#2e7d32;">2. Начать матч!</button>
+            <button id="btn-create-room" class="btn btn-host">Создать комнату (Хост)</button>
+            <div id="host-room-block" class="row-flex" style="display:none;">
+                <input type="text" id="host-room-id" readonly>
+                <button id="btn-copy-id" class="btn btn-small">Копировать</button>
             </div>
 
-            <div style="margin: 15px 0; color: #718096; font-size: 13px;">— ИЛИ (ЕСЛИ ТЕБЯ ПРИГЛАСИЛИ) —</div>
+            <div style="margin: 20px 0; color: #718096; font-size: 13px;">— ИЛИ ПОДКЛЮЧИТЬСЯ К ДРУГУ —</div>
 
             <div class="row-flex">
-                <textarea id="guest-offer-in" rows="2" placeholder="Вставь код приглашения от Хоста..."></textarea>
-                <button id="btn-paste-offer" class="btn btn-small">Вставить</button>
+                <input type="text" id="guest-room-input" placeholder="КОД КОМНАТЫ">
+                <button id="btn-paste-id" class="btn btn-small">Вставить</button>
             </div>
-            <button id="btn-guest-join" class="btn">Получить ответный код</button>
-            
-            <div id="guest-answer-block" class="row-flex" style="display:none;">
-                <textarea id="guest-answer-out" rows="2" readonly placeholder="Ответный код..." style="color:#00ffcc;"></textarea>
-                <button id="btn-copy-answer" class="btn btn-small">Копировать</button>
-            </div>
+            <button id="btn-guest-join" class="btn" style="background:#2e7d32;">Войти в матч</button>
 
             <div id="status-msg"></div>
         </div>
@@ -82,7 +67,7 @@
 
     <div id="game-container"></div>
 
-   <script src="src/phaser.min.js"></script>
+    <script src="src/phaser.min.js"></script>
     <script src="src/peerjs.min.js"></script>
     <script src="src/styles.js" defer></script>
     <script src="src/rules.js" defer></script>
@@ -90,7 +75,6 @@
     <script src="src/network.js" defer></script>
     <script src="src/ui.js" defer></script>
     <script src="src/modals.js" defer></script>
-    <script src="src/windows.js" defer></script>
     <script src="src/board.js" defer></script>
     <script src="src/game.js" defer></script>
 </body>
