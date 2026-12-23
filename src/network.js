@@ -6,11 +6,29 @@ let isGameLaunched = false;
 
 const stun1 = new Array('stun', 'l', 'google', 'com').join('.');
 const stun2 = new Array('stun', 'cloudflare', 'com').join('.');
+const turnHost = new Array('openrelay', 'metered', 'ca').join('.');
+
 const rtcConfig = {
     iceServers: new Array(
         { urls: 'stun:' + stun1 + ':19302' },
-        { urls: 'stun:' + stun2 + ':3478' }
-    )
+        { urls: 'stun:' + stun2 + ':3478' },
+        {
+            urls: 'turn:' + turnHost + ':80',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+        },
+        {
+            urls: 'turn:' + turnHost + ':443',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+        },
+        {
+            urls: 'turns:' + turnHost + ':443?transport=tcp',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+        }
+    ),
+    iceCandidatePoolSize: 10
 };
 
 function cleanCodeString(raw) {
@@ -47,7 +65,7 @@ function waitForIceGathering(peerConnection) {
             }
         };
         peerConnection.addEventListener('icegatheringstatechange', checkState);
-        setTimeout(resolve, 3000);
+        setTimeout(resolve, 4000);
     });
 }
 
@@ -72,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btn-create-room').addEventListener('click', async () => {
         try {
-            statusMsg.innerText = 'Сбор сетевых маршрутов (до 3 сек)...';
+            statusMsg.innerText = 'Сбор маршрутов и TURN-ретрансляторов (до 4 сек)...';
             isMyTurn = true;
             isGameLaunched = false;
             if (pc) pc.close();
@@ -101,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         try {
-            statusMsg.innerText = 'Установка прямого P2P-соединения...';
+            statusMsg.innerText = 'Подключение через P2P / TURN...';
             const answerDesc = JSON.parse(atob(answerCode));
             await pc.setRemoteDescription(new RTCSessionDescription(answerDesc));
         } catch (err) {
@@ -112,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-guest-join').addEventListener('click', async () => {
         const offerCode = cleanCodeString(document.getElementById('guest-offer-in').value);
         if (!offerCode) { statusMsg.innerText = 'Вставь код от Хоста!'; return; }
-        statusMsg.innerText = 'Обработка приглашения (до 3 сек)...';
+        statusMsg.innerText = 'Сбор ответных маршрутов (до 4 сек)...';
 
         try {
             isMyTurn = false;
@@ -143,7 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function setupChannelHandlers(statusMsg) {
     pc.oniceconnectionstatechange = () => {
         const state = pc.iceConnectionState;
-        if (statusMsg) statusMsg.innerText = 'Статус P2P: ' + state;
+        if (statusMsg) statusMsg.innerText = 'Статус сети: ' + state;
         if ((state === 'connected' || state === 'completed') && dataChannel && dataChannel.readyState === 'open') {
             safeLaunchGame(statusMsg);
         }
@@ -169,7 +187,11 @@ function setupChannelHandlers(statusMsg) {
         } else if (data.type === 'REMOVE_FINISHERS_FROM_RING') {
             removeFinishersFromRing();
         } else if (data.type === 'DEFENSE_RESPONSE') {
-            if (data.discardedCard) { discardPileData.push(data.discardedCard); animateCardToDiscard(gameScene, data.discardedCard, 565, 125); updateDiscardText(); }
+            if (data.discardedCard) {
+                discardPileData.push(data.discardedCard);
+                updateDiscardText();
+                animateCardToDiscard(gameScene, data.discardedCard, 565, 125);
+            }
             if (pendingAttackCard) resolveAttackOnAttackerSide(pendingAttackCard, data.blocked);
         } else if (data.type === 'SYNC_STATE') {
             opponentState = data.senderState;
