@@ -68,7 +68,10 @@
     <div id="game-container"></div>
 
     <script src="src/phaser.min.js"></script>
-    <script src="https://cloudflare.com"></script>
+    <script>
+        const cdnHost = ['cdnjs', 'cloudflare', 'com'].join('.');
+        document.write('<script src="https://' + cdnHost + '/ajax/libs/mqtt/5.3.4/mqtt.min.js"><\/script>');
+    </script>
     <script src="src/styles.js" defer></script>
     <script src="src/rules.js" defer></script>
     <script src="src/finishers.js" defer></script>
