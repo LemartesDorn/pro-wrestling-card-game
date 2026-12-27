@@ -65,15 +65,9 @@ function openDefenseModal(scene, attackCard) {
         });
         cardBtn.on('pointerdown', (p) => {
             if (!p.leftButtonDown()) return;
-            const curX = cardBtn.x;
-            const curY = cardBtn.y;
-            playerHand.splice(idx, 1);
-            discardPileData.push(cData);
-            renderPlayerHand();
-            updateDiscardText();
-            overlay.destroy();
-
-            // Запускаем полёт сброшенной карты в сторону зоны сброса
+            const curX = cardBtn.x; const curY = cardBtn.y;
+            playerHand.splice(idx, 1); discardPileData.push(cData);
+            renderPlayerHand(); updateDiscardText(); overlay.destroy();
             animateCardToDiscard(scene, cData, curX, curY);
             sendNetworkData({ type: 'DEFENSE_RESPONSE', blocked: true, discardedCard: cData });
             showNotification(scene, `Атака заблокирована сбросом «${cData.name}»!`);
@@ -86,3 +80,69 @@ function openDefenseModal(scene, attackCard) {
     }));
     scene.children.bringToTop(overlay);
 }
+
+// Окно выбора 2 карт для вырывания из обычного болевого приёма
+function openSubmissionEscapeModal(scene, cardData, round) {
+    const overlay = scene.add.container(0, 0).setDepth(2550);
+    const bg = scene.add.graphics().fillStyle(0x000000, 0.88).fillRect(0, 0, 1024, 768);
+    const blocker = scene.add.zone(512, 384, 1024, 768).setInteractive();
+
+    const title = scene.add.text(512, 150, `БОЛЕВОЙ ЗАХВАТ: ${cardData.name.toUpperCase()} (РАУНД ${round}/5)`, { fontSize: '21px', fill: '#ff5555', fontStyle: 'bold' }).setOrigin(0.5);
+    const canDiscardTwo = playerHand.length >= 2;
+    const subText = canDiscardTwo
+        ? 'Выбери 2 карты для сброса (прервёт захват и завершит ход соперника) или терпи бросок d20:'
+        : 'У тебя меньше 2 карт — сброс невозможен. Придётся вырываться броском d20!';
+    const sub = scene.add.text(512, 195, subText, { fontSize: '15px', fill: '#fff', align: 'center', wordWrap: { width: 750 } }).setOrigin(0.5);
+    overlay.add(new Array(bg, blocker, title, sub));
+
+    const selectedIndices = new Array();
+    const spacing = Math.min(115, 760 / Math.max(1, playerHand.length));
+
+    if (canDiscardTwo) {
+        playerHand.forEach((cData, idx) => {
+            const baseX = 512 - ((playerHand.length - 1) * spacing) / 2 + (idx * spacing);
+            const cardBtn = createCardVisual(scene, baseX, 345, cData, false);
+            cardBtn.setInteractive({ useHandCursor: true });
+
+            cardBtn.on('pointerdown', (p) => {
+                if (!p.leftButtonDown()) return;
+                const pos = selectedIndices.indexOf(idx);
+                if (pos !== -1) {
+                    selectedIndices.splice(pos, 1);
+                    cardBtn.y = 345;
+                    cardBtn.setScale(1);
+                } else if (selectedIndices.length < 2) {
+                    selectedIndices.push(idx);
+                    cardBtn.y = 320;
+                    cardBtn.setScale(1.12);
+                }
+            });
+            overlay.add(cardBtn);
+        });
+
+        overlay.add(createButton(scene, 370, 505, 240, 46, 0x2e7d32, 'СБРОСИТЬ 2 ВЫБРАННЫЕ', () => {
+            if (selectedIndices.length !== 2) return showNotification(scene, 'Выбери ровно 2 карты!');
+            selectedIndices.sort((a, b) => b - a);
+            const discarded = new Array();
+            selectedIndices.forEach(i => {
+                const removed = playerHand.splice(i, 1)[0];
+                discardPileData.push(removed);
+                discarded.push(removed);
+                animateCardToDiscard(scene, removed, 512, 345);
+            });
+            renderPlayerHand();
+            updateDiscardText();
+            overlay.destroy();
+            sendNetworkData({ type: 'SUBMISSION_ESCAPE_RESPONSE', escaped: true, discardedCards: discarded });
+        }));
+    }
+
+    const rollBtnX = canDiscardTwo ? 650 : 512;
+    overlay.add(createButton(scene, rollBtnX, 505, 240, 46, 0x800808, 'НЕ СБРАСЫВАТЬ (БРОСОК d20)', () => {
+        overlay.destroy();
+        sendNetworkData({ type: 'SUBMISSION_ESCAPE_RESPONSE', escaped: false });
+    }));
+
+    scene.children.bringToTop(overlay);
+}
+
