@@ -39,7 +39,7 @@ function handleFinisherAttack(cardData) {
         }
 
         playerHand.forEach(c => discardPileData.push(c));
-        playerHand = [];
+        playerHand = new Array();
         renderPlayerHand();
         updateDiscardText();
         updateAllUI();
@@ -49,6 +49,6 @@ function handleFinisherAttack(cardData) {
             removeFinishersFromRing();
             sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' });
             finishMyTurn();
-        }, 1200);
+        }, 1500);
     }
 }
