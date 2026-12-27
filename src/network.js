@@ -15,13 +15,8 @@ function generateShortRoomId() {
 
 function safeLaunchGame(statusMsg) {
     if (isGameLaunched) return;
-    try {
-        isGameLaunched = true;
-        launchPhaserScene();
-    } catch (err) {
-        isGameLaunched = false;
-        if (statusMsg) statusMsg.innerText = 'Ошибка запуска игры: ' + err.message;
-    }
+    try { isGameLaunched = true; launchPhaserScene(); }
+    catch (err) { isGameLaunched = false; if (statusMsg) statusMsg.innerText = 'Ошибка запуска: ' + err.message; }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -30,35 +25,23 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-copy-id').addEventListener('click', (e) => {
         const val = document.getElementById('host-room-id').value;
         if (!val) return;
-        navigator.clipboard.writeText(val).then(() => {
-            e.target.innerText = 'Готово!';
-            setTimeout(() => { e.target.innerText = 'Копировать'; }, 1500);
-        });
+        navigator.clipboard.writeText(val).then(() => { e.target.innerText = 'Готово!'; setTimeout(() => { e.target.innerText = 'Копировать'; }, 1500); });
     });
 
     document.getElementById('btn-paste-id').addEventListener('click', () => {
-        navigator.clipboard.readText().then((t) => {
-            document.getElementById('guest-room-input').value = t.trim().toUpperCase();
-        });
+        navigator.clipboard.readText().then((t) => { document.getElementById('guest-room-input').value = t.trim().toUpperCase(); });
     });
 
-    // --- СОЗДАНИЕ КОМНАТЫ (ХОСТ) ---
     document.getElementById('btn-create-room').addEventListener('click', () => {
-        if (typeof mqtt === 'undefined') {
-            statusMsg.innerText = 'Библиотека сети не загрузилась. Проверь интернет.';
-            return;
-        }
+        if (typeof mqtt === 'undefined') { statusMsg.innerText = 'Сеть не загрузилась. Проверь интернет.'; return; }
         if (mqttClient) mqttClient.end(true);
-        isMyTurn = true;
-        isConnectedToMatch = false;
-        isGameLaunched = false;
+        isMyTurn = true; isConnectedToMatch = false; isGameLaunched = false;
 
         const roomId = generateShortRoomId();
         roomTopic = 'wcg_game_room_v1/' + roomId;
         statusMsg.innerText = 'Подключение к игровому каналу...';
 
         mqttClient = mqtt.connect(brokerUrl, { clientId: myClientId, clean: true });
-
         mqttClient.on('connect', () => {
             mqttClient.subscribe(roomTopic, (err) => {
                 if (!err) {
@@ -68,38 +51,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
-
         mqttClient.on('message', (topic, message) => handleIncomingMessage(message, statusMsg));
         mqttClient.on('error', (err) => { statusMsg.innerText = 'Ошибка канала: ' + err.message; });
     });
 
-    // --- ВХОД В КОМНАТУ (ГОСТЬ) ---
     document.getElementById('btn-guest-join').addEventListener('click', () => {
         const targetId = document.getElementById('guest-room-input').value.trim().toUpperCase();
         if (!targetId) { statusMsg.innerText = 'Введи код комнаты Хоста!'; return; }
-        if (typeof mqtt === 'undefined') {
-            statusMsg.innerText = 'Библиотека сети не загрузилась.';
-            return;
-        }
+        if (typeof mqtt === 'undefined') { statusMsg.innerText = 'Сеть не загрузилась.'; return; }
 
         if (mqttClient) mqttClient.end(true);
-        isMyTurn = false;
-        isConnectedToMatch = false;
-        isGameLaunched = false;
+        isMyTurn = false; isConnectedToMatch = false; isGameLaunched = false;
         roomTopic = 'wcg_game_room_v1/' + targetId;
         statusMsg.innerText = 'Подключение к комнате ' + targetId + '...';
 
         mqttClient = mqtt.connect(brokerUrl, { clientId: myClientId, clean: true });
-
         mqttClient.on('connect', () => {
             mqttClient.subscribe(roomTopic, (err) => {
-                if (!err) {
-                    sendNetworkData({ type: 'HANDSHAKE_JOIN' });
-                    statusMsg.innerText = 'Запрос отправлен Хосту...';
-                }
+                if (!err) { sendNetworkData({ type: 'HANDSHAKE_JOIN' }); statusMsg.innerText = 'Запрос отправлен Хосту...'; }
             });
         });
-
         mqttClient.on('message', (topic, message) => handleIncomingMessage(message, statusMsg));
         mqttClient.on('error', (err) => { statusMsg.innerText = 'Ошибка входа: ' + err.message; });
     });
@@ -108,68 +79,58 @@ document.addEventListener('DOMContentLoaded', () => {
 function handleIncomingMessage(rawMessage, statusMsg) {
     let packet = null;
     try { packet = JSON.parse(rawMessage.toString()); } catch (e) { return; }
-    if (!packet || packet.senderId === myClientId) return; // Игнорируем свои же пакеты
-
+    if (!packet || packet.senderId === myClientId) return;
     const data = packet.payload;
 
     if (data.type === 'HANDSHAKE_JOIN' && isMyTurn && !isConnectedToMatch) {
-        isConnectedToMatch = true;
-        sendNetworkData({ type: 'HANDSHAKE_ACCEPT' });
-        safeLaunchGame(statusMsg);
-        return;
+        isConnectedToMatch = true; sendNetworkData({ type: 'HANDSHAKE_ACCEPT' }); safeLaunchGame(statusMsg); return;
     }
-
     if (data.type === 'HANDSHAKE_ACCEPT' && !isMyTurn && !isConnectedToMatch) {
-        isConnectedToMatch = true;
-        safeLaunchGame(statusMsg);
-        return;
+        isConnectedToMatch = true; safeLaunchGame(statusMsg); return;
     }
-
     if (!gameScene) return;
 
     if (data.type === 'STYLE_SELECTED') {
-        opponentCharacterData = data.charData;
-        opponentStyleSelected = true;
+        opponentCharacterData = data.charData; opponentStyleSelected = true;
         if (myStyleSelected) closeStyleSelectionModal();
     } else if (data.type === 'ATTACK_DECLARED') {
         playCardShowcaseAnimation(gameScene, data.cardData, () => {
-            const cardObj = createCardVisual(gameScene, 512, 370, data.cardData, false);
-            addCardToRing(cardObj);
+            addCardToRing(createCardVisual(gameScene, 512, 370, data.cardData, false));
             if (data.cardData.cardCategory === 'Move') openDefenseModal(gameScene, data.cardData);
         });
+    } else if (data.type === 'SUBMISSION_ESCAPE_PROMPT') {
+        openSubmissionEscapeModal(gameScene, data.cardData, data.round);
+    } else if (data.type === 'SUBMISSION_ESCAPE_RESPONSE') {
+        if (data.discardedCards && data.discardedCards.length > 0) {
+            data.discardedCards.forEach(c => {
+                discardPileData.push(c);
+                animateCardToDiscard(gameScene, c, 565, 125);
+            });
+            updateDiscardText();
+        }
+        rollSubmissionCheck(data.escaped);
     } else if (data.type === 'REMOVE_FINISHERS_FROM_RING') {
         removeFinishersFromRing();
     } else if (data.type === 'DEFENSE_RESPONSE') {
         if (data.discardedCard) {
-            discardPileData.push(data.discardedCard);
-            updateDiscardText();
+            discardPileData.push(data.discardedCard); updateDiscardText();
             animateCardToDiscard(gameScene, data.discardedCard, 565, 125);
         }
         if (pendingAttackCard) resolveAttackOnAttackerSide(pendingAttackCard, data.blocked);
     } else if (data.type === 'SYNC_STATE') {
-        opponentState = data.senderState;
-        playerState = data.receiverState;
-        opponentHandCount = data.senderHandCount;
+        opponentState = data.senderState; playerState = data.receiverState; opponentHandCount = data.senderHandCount;
         if (data.discardPile) { discardPileData = data.discardPile; updateDiscardText(); }
         updateAllUI();
     } else if (data.type === 'END_TURN') {
-        clearRingToDiscard();
-        isMyTurn = true;
-        canAttemptPin = false;
-        pinAttemptedThisTurn = false;
-        canAttemptFinisherPin = false;
-        drawMovesToFive();
-        updateAllUI();
+        clearRingToDiscard(); isMyTurn = true; canAttemptPin = false;
+        pinAttemptedThisTurn = false; canAttemptFinisherPin = false;
+        drawMovesToFive(); updateAllUI();
         showNotification(gameScene, 'ТВОЙ ХОД! Добор до 5 карт.');
     } else if (data.type === 'LOG_EVENT') {
         if (data.addToLog) addBattleLog('[Соперник] ' + data.msg, false);
-    } else if (data.type === 'KO_NO_DQ_PENALTY') {
-        playerHand.forEach(c => discardPileData.push(c));
-        playerHand = new Array();
-        playerState.momentum = 0;
-        renderPlayerHand();
-        updateDiscardText();
-        syncGameState();
+    } else if (data.type === 'KO_NO_DQ_PENALTY' || data.type === 'SUBMISSION_NO_WIN_PENALTY') {
+        playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
+        renderPlayerHand(); updateDiscardText(); syncGameState();
     } else if (data.type === 'MATCH_OVER') {
         showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
     }
@@ -183,10 +144,8 @@ function sendNetworkData(payload) {
 
 function syncGameState() {
     sendNetworkData({
-        type: 'SYNC_STATE',
-        senderState: playerState,
-        receiverState: opponentState,
-        senderHandCount: playerHand.length,
-        discardPile: discardPileData
+        type: 'SYNC_STATE', senderState: playerState, receiverState: opponentState,
+        senderHandCount: playerHand.length, discardPile: discardPileData
     });
 }
+
