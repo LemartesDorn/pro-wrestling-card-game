@@ -53,11 +53,11 @@ function drawMovesToFive(isInitial = false) {
         { name: 'Hurricanrana', style: 'A', damage: 3, target: 'head' },
         { name: 'Moonsault', style: 'A', damage: 4, target: 'body' },
         { name: 'Arm Bar', style: 'T', damage: 3, target: 'arms' },
-        { name: 'German Suplex', style: 'T', damage: 4, target: 'head' },
+        { name: 'Hype Taunt (+8 MOM)', style: 'T', damage: 0, target: 'body', bonusMomentum: 8, effect: 'Даёт +8 к моментуму' },
         { name: 'Powerbomb', style: 'P', damage: 5, target: 'body' },
         { name: 'Clothesline', style: 'P', damage: 4, target: 'head' },
-        { name: 'Figure Four', style: 'S', damage: 4, target: 'legs' },
-        { name: 'Crossface', style: 'S', damage: 4, target: 'head' }
+        { name: 'Figure Four', style: 'S', damage: 2, target: 'legs', type: 'submission' },
+        { name: 'Crossface', style: 'S', damage: 2, target: 'head, arms', type: 'submission' }
     );
 
     const hasFullTypedDeck = gameDatabase.moves && gameDatabase.moves.length > 1 && gameDatabase.moves[0].style;
@@ -87,20 +87,35 @@ function initiateAttack(cardData) {
 }
 
 function resolveAttackOnAttackerSide(cardData, wasBlocked) {
-    pendingAttackCard = null;
     const isFinisher = cardData.cardCategory === 'Finisher';
     if (wasBlocked) {
+        pendingAttackCard = null;
         showNotification(gameScene, 'Соперник заблокировал приём!');
         addBattleLog(`Соперник заблокировал приём «${cardData.name}» сбросом карты`);
         return syncGameState();
     }
 
-    if (isFinisher) playerState.momentum = 0;
-    else {
-        playerState.momentum = Math.min(10, playerState.momentum + 1);
+    // Изменение моментума (один раз за весь приём)
+    if (isFinisher) {
+        playerState.momentum = 0;
+    } else {
+        const extraMom = Number(cardData.bonusMomentum) || 0;
+        playerState.momentum = Math.min(10, playerState.momentum + 1 + extraMom);
         if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - 1);
     }
 
+    // Если это болевой приём (обычный или финишёр-болевой) — передаём управление в раундовый движок
+    if (isSubmissionCard(cardData)) {
+        if (isFinisher) {
+            setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
+        }
+        updateAllUI();
+        syncGameState();
+        startSubmissionSequence(cardData, isFinisher);
+        return;
+    }
+
+    pendingAttackCard = null;
     const rawTargets = Array.isArray(cardData.target) ? cardData.target : String(cardData.target || '').split(new RegExp('[,/]+'));
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const had3HeadDmgTokens = opponentState.damageTokens.head >= 3;
@@ -167,7 +182,9 @@ function attemptPinfall(isPostFinisher = false) {
 
     const r = rollD20WithPenalty(playerState);
     const oppFat = getFatigue(opponentState);
-    const msg = `${isPostFinisher ? 'ПОСТ-ФИНИШЁР УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ'} (d20): ${r.total} (Усталость: ${oppFat})`;
+    const threshold = isPostFinisher ? (oppFat + 5) : oppFat;
+    const bonusNote = isPostFinisher ? ' + 5 финишёр' : '';
+    const msg = `${isPostFinisher ? 'ПОСТ-ФИНИШЁР УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ'} (d20): ${r.total} (Порог: ${oppFat}${bonusNote})`;
     showNotification(gameScene, msg); addBattleLog(msg);
 
     if (r.raw === 20) {
@@ -176,7 +193,7 @@ function attemptPinfall(isPostFinisher = false) {
             playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
             renderPlayerHand(); updateDiscardText(); finishMyTurn();
         }, 1200);
-    } else if (r.total <= oppFat) setTimeout(() => endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! (${r.total} <= ${oppFat})`), 1000);
+    } else if (r.total <= threshold) setTimeout(() => endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! (${r.total} <= ${threshold})`), 1000);
     else setTimeout(() => showNotification(gameScene, 'ВЫРВАЛСЯ! Матч продолжается.'), 1000);
 }
 
