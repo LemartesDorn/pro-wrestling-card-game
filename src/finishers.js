@@ -33,6 +33,7 @@ function handleFinisherAttack(cardData) {
             resolveAttackOnAttackerSide(cardData, false);
         } else {
             pendingAttackCard = null;
+            resolveStagedHazardsAfterAttack(false, true);
             const lostMomentum = playerState.momentum;
             playerState.momentum = 0;
 
