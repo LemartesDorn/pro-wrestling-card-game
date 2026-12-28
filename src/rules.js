@@ -59,7 +59,6 @@ function drawMovesToFive(isInitial = false) {
         { name: 'Figure Four', style: 'S', damage: 2, target: 'legs', type: 'submission' },
         { name: 'Crossface', style: 'S', damage: 2, target: 'head, arms', type: 'submission' }
     );
-
     const hasFullTypedDeck = gameDatabase.moves && gameDatabase.moves.length > 1 && gameDatabase.moves[0].style;
     const pool = hasFullTypedDeck ? gameDatabase.moves : fallbackMoves;
 
@@ -95,24 +94,17 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         return syncGameState();
     }
 
-    // Изменение моментума (один раз за весь приём)
-    if (isFinisher) {
-        playerState.momentum = 0;
-    } else {
+    if (isFinisher) playerState.momentum = 0;
+    else {
         const extraMom = Number(cardData.bonusMomentum) || 0;
         playerState.momentum = Math.min(10, playerState.momentum + 1 + extraMom);
         if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - 1);
     }
 
-    // Если это болевой приём (обычный или финишёр-болевой) — передаём управление в раундовый движок
     if (isSubmissionCard(cardData)) {
-        if (isFinisher) {
-            setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
-        }
-        updateAllUI();
-        syncGameState();
-        startSubmissionSequence(cardData, isFinisher);
-        return;
+        if (isFinisher) setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
+        updateAllUI(); syncGameState();
+        return startSubmissionSequence(cardData, isFinisher);
     }
 
     pendingAttackCard = null;
@@ -148,57 +140,6 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
     } else if (cardData.cardCategory === 'Move' && !pinAttemptedThisTurn) canAttemptPin = true;
 
-    updateAllUI();
-    syncGameState();
+    updateAllUI(); syncGameState();
     checkPostHitRolls(targets, had3HeadDmgTokens, cardData.cardCategory);
-}
-
-function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
-    if (targets.includes('head') && had3HeadDmgTokens) {
-        const r = rollD20WithPenalty(playerState);
-        const isKo = r.total <= 10;
-        const msg = `БРОСОК НА НОКАУТ (d20): ${r.total}! ${isKo ? 'НОКАУТ!' : 'Соперник устоял!'}`;
-        showNotification(gameScene, msg); addBattleLog(msg);
-        if (isKo) {
-            if (!noDisqualification) return endMatch('ПОБЕДА НОКАУТОМ!', 'Ты нокаутировал соперника!');
-            opponentState.momentum = 0; drawMovesToFive();
-            sendNetworkData({ type: 'KO_NO_DQ_PENALTY' }); syncGameState();
-        }
-    }
-    if (category === 'Hardcore') {
-        const r = rollD20WithPenalty(playerState);
-        const isDq = r.total >= 11;
-        const msg = `DQ-БРОСОК (d20): ${r.total}! ${isDq ? 'ДИСКВАЛИФИКАЦИЯ!' : 'Рефери не заметил!'}`;
-        showNotification(gameScene, msg); addBattleLog(msg);
-        if (isDq) endMatch('ДИСКВАЛИФИКАЦИЯ!', 'Рефери дисквалифицировал тебя!');
-    }
-}
-
-function attemptPinfall(isPostFinisher = false) {
-    if (!isMyTurn) return;
-    if (isPostFinisher) { if (!canAttemptFinisherPin) return; canAttemptFinisherPin = false; }
-    else { if (!canAttemptPin || pinAttemptedThisTurn) return; canAttemptPin = false; pinAttemptedThisTurn = true; }
-    updatePinButtons();
-
-    const r = rollD20WithPenalty(playerState);
-    const oppFat = getFatigue(opponentState);
-    const threshold = isPostFinisher ? (oppFat + 5) : oppFat;
-    const bonusNote = isPostFinisher ? ' + 5 финишёр' : '';
-    const msg = `${isPostFinisher ? 'ПОСТ-ФИНИШЁР УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ'} (d20): ${r.total} (Порог: ${oppFat}${bonusNote})`;
-    showNotification(gameScene, msg); addBattleLog(msg);
-
-    if (r.raw === 20) {
-        setTimeout(() => {
-            showNotification(gameScene, 'РЕВЕРС (20)! Сброс руки, моментума и хода!');
-            playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
-            renderPlayerHand(); updateDiscardText(); finishMyTurn();
-        }, 1200);
-    } else if (r.total <= threshold) setTimeout(() => endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! (${r.total} <= ${threshold})`), 1000);
-    else setTimeout(() => showNotification(gameScene, 'ВЫРВАЛСЯ! Матч продолжается.'), 1000);
-}
-
-function endMatch(title, reason) {
-    addBattleLog(`МАТЧ ОКОНЧЕН: ${reason}`);
-    sendNetworkData({ type: 'MATCH_OVER', title, reason });
-    showMatchOverModal(gameScene, title, reason);
 }
