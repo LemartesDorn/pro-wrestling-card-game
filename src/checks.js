@@ -1,10 +1,13 @@
-function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
-    if (targets.includes('head') && had3HeadDmgTokens) {
+function checkPostHitRolls(targets, had3HeadDmgTokens, triggerDq, forceChairKoRoll = false) {
+    const needsKoRoll = (targets.includes('head') && had3HeadDmgTokens) || forceChairKoRoll;
+
+    if (needsKoRoll) {
         const r = rollD20WithPenalty(playerState);
         const isKo = r.total <= 10;
         const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
         showDiceRollAnimation(gameScene, {
-            label: 'БРОСОК НА НОКАУТ', raw: r.raw, penalty: r.penalty, total: r.total,
+            label: forceChairKoRoll ? 'НОКАУТ ОТ СТУЛА (3 УДАРА)' : 'БРОСОК НА НОКАУТ',
+            raw: r.raw, penalty: r.penalty, total: r.total,
             targetBase: 10, targetBonus: 0, isSuccess: isKo, isCritFail: false
         }, true);
 
@@ -19,7 +22,8 @@ function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
             }
         }, waitMs);
     }
-    if (category === 'Hardcore') {
+
+    if (triggerDq) {
         const r = rollD20WithPenalty(playerState);
         const isDq = r.total >= 11;
         const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
