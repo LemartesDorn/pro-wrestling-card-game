@@ -8,6 +8,14 @@ function isSubmissionCard(cardData) {
     return false;
 }
 
+function finishSubmissionVisualsIfNeeded() {
+    if (!activeSubmission) return;
+    if (activeSubmission.isFinisher || activeSubmission.isBmf) {
+        removeFinishersFromRing();
+        sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' });
+    }
+}
+
 function startSubmissionSequence(cardData, isFinisher, isBmf = false) {
     activeSubmission = { cardData: cardData, round: 1, isFinisher: isFinisher, isBmf: isBmf };
     processSubmissionRound();
@@ -73,6 +81,7 @@ function rollSubmissionCheck(escapedByDiscard) {
     const { cardData, round, isFinisher, isBmf } = activeSubmission;
 
     if (escapedByDiscard) {
+        finishSubmissionVisualsIfNeeded();
         activeSubmission = null;
         pendingAttackCard = null;
         const msg = `Соперник сбросил 2 карты и вырвался из болевого! Твой ход завершён.`;
@@ -87,15 +96,17 @@ function rollSubmissionCheck(escapedByDiscard) {
     const bonusVal = isBmf ? 10 : (isFinisher ? 5 : 0);
     const threshold = oppFat + bonusVal;
 
-    // У болевого BMF критического реверса на 20 нет
     const isCritFail = (!isBmf) && (r.raw === 20);
     const isHeld = (!isCritFail) && (r.total <= threshold);
 
     showDiceRollAnimation(gameScene, {
-        label: `БОЛЕВОЙ РАУНД ${round}/5 (Нужно <= ${threshold})`,
+        label: `БОЛЕВОЙ РАУНД ${round}/5`,
         raw: r.raw, penalty: r.penalty, total: r.total,
+        targetBase: oppFat, targetBonus: bonusVal,
         isSuccess: isHeld, isCritFail: isCritFail
     }, true);
+
+    const animWait = r.penalty > 0 ? 1650 : 1200;
 
     setTimeout(() => {
         const bonusStr = bonusVal > 0 ? ` + ${bonusVal}` : '';
@@ -103,6 +114,7 @@ function rollSubmissionCheck(escapedByDiscard) {
         addBattleLog(`ПРОВЕРКА БОЛЕВОГО Р.${round} (d20): ${r.total}${penStr} (Порог: ${oppFat}${bonusStr})`);
 
         if (isCritFail) {
+            finishSubmissionVisualsIfNeeded();
             activeSubmission = null;
             pendingAttackCard = null;
             showNotification(gameScene, 'КРИТИЧЕСКИЙ РЕВЕРС (20) НА БОЛЕВОМ! Сброс руки, моментума и хода!');
@@ -124,6 +136,7 @@ function rollSubmissionCheck(escapedByDiscard) {
                 processSubmissionRound();
             }
         } else {
+            finishSubmissionVisualsIfNeeded();
             activeSubmission = null;
             pendingAttackCard = null;
             if (!pinAttemptedThisTurn) canAttemptPin = true;
@@ -131,10 +144,11 @@ function rollSubmissionCheck(escapedByDiscard) {
             showNotification(gameScene, 'СОПЕРНИК ВЫРВАЛСЯ ИЗ ЗАХВАТА! Ход остаётся у тебя.');
             addBattleLog('Соперник вырвался из болевого захвата');
         }
-    }, 1150);
+    }, animWait);
 }
 
 function handleSubmissionVictory() {
+    finishSubmissionVisualsIfNeeded();
     activeSubmission = null;
     pendingAttackCard = null;
 
