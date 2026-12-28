@@ -2,6 +2,7 @@ let playerStatusTextObj = null;
 let opponentStatusTextObj = null;
 let pinButtonObj = null;
 let finisherPinButtonObj = null;
+let superPinButtonObj = null;
 
 function updateAllUI() {
     updateTurnIndicator();
@@ -24,6 +25,7 @@ function updateTurnIndicator() {
 function updatePinButtons() {
     if (pinButtonObj) pinButtonObj.setVisible(isMyTurn && canAttemptPin);
     if (finisherPinButtonObj) finisherPinButtonObj.setVisible(isMyTurn && canAttemptFinisherPin);
+    if (superPinButtonObj) superPinButtonObj.setVisible(isMyTurn && canAttemptSuperPin);
 }
 
 function updateDiscardText() {
@@ -41,7 +43,7 @@ function createButton(scene, x, y, w, h, color, text, cb) {
     const c = scene.add.container(x, y).setSize(w, h);
     const bg = scene.add.graphics().fillStyle(color, 1).lineStyle(2, 0xffffff, 0.8)
         .fillRoundedRect(-w / 2, -h / 2, w, h, 6).strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
-    c.add(new Array(bg, scene.add.text(0, 0, text, { fontSize: '11px', fill: '#fff', fontStyle: 'bold', align: 'center' }).setOrigin(0.5)));
+    c.add(new Array(bg, scene.add.text(0, 0, text, { fontSize: '10px', fill: '#fff', fontStyle: 'bold', align: 'center' }).setOrigin(0.5)));
     c.setInteractive({ useHandCursor: true }).on('pointerdown', (p) => { if (p.leftButtonDown()) cb(); });
     return c;
 }
@@ -65,7 +67,10 @@ function createCardVisual(scene, x, y, data, isDraggable) {
 
     let mid = '';
     if (data.cardCategory === 'Character') mid = `${formatCharacterStyles(data)}`;
-    else if (data.damage !== undefined) {
+    else if (data.cardCategory === 'BigMatchFinisher') {
+        const styleTag = data.style ? `[${data.style}]` : '';
+        mid = `BMF ${styleTag}\n[${data.target || '-'}]`;
+    } else if (data.damage !== undefined) {
         const styleTag = data.style ? ` [${data.style}]` : '';
         mid = `DMG: ${data.damage}${styleTag}\n[${data.target || '-'}]`;
     }
@@ -75,15 +80,13 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     const type = scene.add.text(0, 46, typeLabel, { fontSize: '9px', fill: isUsable ? '#ddd' : '#d9534f' }).setOrigin(0.5);
     c.add(new Array(bg, title, stats, type));
 
-    // Разрешаем перетаскивание ТОЛЬКО если карта подходит персонажу по стилю
     const allowDrag = isDraggable && isUsable;
     c.setInteractive({ useHandCursor: allowDrag });
     if (allowDrag) scene.input.setDraggable(c);
 
     c.on('pointerdown', (p) => {
-        if (p.rightButtonDown()) {
-            openCardZoom(scene, data);
-        } else if (p.leftButtonDown() && isDraggable && !isUsable && isMyTurn) {
+        if (p.rightButtonDown()) openCardZoom(scene, data);
+        else if (p.leftButtonDown() && isDraggable && !isUsable && isMyTurn) {
             const stCode = normalizeStyleCode(data.style);
             showNotification(scene, `Твой стиль (${myCharacterData.styleName}) не владеет приёмами ${STYLE_NAMES_RU[stCode] || stCode}!`);
         }
