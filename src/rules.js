@@ -88,7 +88,6 @@ function initiateAttack(cardData) {
     if (cardData.cardCategory === 'BigMatchFinisher') return executeBigMatchFinisher(enrichedCard);
     if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(enrichedCard);
 
-    // Регулярные приёмы, грязные приёмы и атаки оружием требуют реакции защиты соперника
     showNotification(gameScene, 'Ожидание реакции соперника...');
     sendNetworkData({ type: 'ATTACK_DECLARED', cardData: enrichedCard });
 }
@@ -107,7 +106,6 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         return syncGameState();
     }
 
-    // Расход прочности оружия при успешном попадании
     if (isWeaponHit && cardData.uid) {
         const wIdx = activeEffectZoneItems.findIndex(x => x.uid === cardData.uid);
         if (wIdx !== -1) {
@@ -122,10 +120,9 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         }
     }
 
-    // Возврат/поломка активных Hazard на ринге
+    // Убираем конструкции с ринга и списываем 1 заряд прочности
     resolveStagedHazardsAfterAttack(true, true);
 
-    // Изменение моментума (при Финишёре — свой в 0, чужой в 0; иначе +1/+Hazard себе и -1/-Hazard чужому)
     if (isFinisher) {
         playerState.momentum = 0;
         opponentState.momentum = 0;
@@ -170,7 +167,6 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         }
     });
 
-    // Спецэффекты оружия и грязных приёмов
     let forceChairKoRoll = false;
     if (cardData.specialEffect === 'chair_ko') {
         consecutiveChairHits += 1;
