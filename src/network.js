@@ -93,28 +93,37 @@ function handleIncomingMessage(rawMessage, statusMsg) {
     if (data.type === 'STYLE_SELECTED') {
         opponentCharacterData = data.charData; opponentStyleSelected = true;
         if (myStyleSelected) closeStyleSelectionModal();
+    } else if (data.type === 'DEPLOY_EFFECT_ITEM') {
+        deployCardToEffectZone(data.item, false);
+    } else if (data.type === 'STAGE_HAZARD') {
+        stageHazardOntoRing(data.itemUid, false);
+        const hItem = stagedRingHazards[stagedRingHazards.length - 1];
+        if (hItem) addCardToRing(createCardVisual(gameScene, 512, 370, hItem, false));
+    } else if (data.type === 'RESOLVE_STAGED_HAZARDS') {
+        resolveStagedHazardsAfterAttack(data.wasSuccess, false);
+    } else if (data.type === 'CONSUME_WEAPON_USE') {
+        const wIdx = activeEffectZoneItems.findIndex(x => x.uid === data.uid);
+        if (wIdx !== -1) {
+            activeEffectZoneItems[wIdx].currentUses -= 1;
+            if (activeEffectZoneItems[wIdx].currentUses <= 0) discardPileData.push(activeEffectZoneItems.splice(wIdx, 1)[0]);
+            renderEffectZone(); updateDiscardText();
+        }
     } else if (data.type === 'ATTACK_DECLARED') {
         playCardShowcaseAnimation(gameScene, data.cardData, () => {
             addCardToRing(createCardVisual(gameScene, 512, 370, data.cardData, false));
-            if (data.cardData.cardCategory === 'Move') openDefenseModal(gameScene, data.cardData);
+            if (data.cardData.cardCategory === 'Move' || data.cardData.cardCategory === 'Hardcore') {
+                openDefenseModal(gameScene, data.cardData);
+            }
         });
     } else if (data.type === 'BMF_DISCARD_HAND') {
-        playerHand.forEach(c => {
-            discardPileData.push(c);
-            animateCardToDiscard(gameScene, c, 545, 690);
-        });
-        playerHand = new Array();
-        renderPlayerHand();
-        updateDiscardText();
-        showNotification(gameScene, 'Big Match Finisher соперника заставил тебя сбросить всю руку!');
+        playerHand.forEach(c => { discardPileData.push(c); animateCardToDiscard(gameScene, c, 545, 690); });
+        playerHand = new Array(); renderPlayerHand(); updateDiscardText();
+        showNotification(gameScene, 'Эффект приёма заставил тебя сбросить всю руку!');
     } else if (data.type === 'SUBMISSION_ESCAPE_PROMPT') {
         openSubmissionEscapeModal(gameScene, data.cardData, data.round);
     } else if (data.type === 'SUBMISSION_ESCAPE_RESPONSE') {
         if (data.discardedCards && data.discardedCards.length > 0) {
-            data.discardedCards.forEach(c => {
-                discardPileData.push(c);
-                animateCardToDiscard(gameScene, c, 565, 125);
-            });
+            data.discardedCards.forEach(c => { discardPileData.push(c); animateCardToDiscard(gameScene, c, 565, 125); });
             updateDiscardText();
         }
         rollSubmissionCheck(data.escaped);
@@ -131,7 +140,7 @@ function handleIncomingMessage(rawMessage, statusMsg) {
         if (data.discardPile) { discardPileData = data.discardPile; updateDiscardText(); }
         updateAllUI();
     } else if (data.type === 'END_TURN') {
-        clearRingToDiscard(); resetTurnStyleCounts();
+        clearRingToDiscard(); resetTurnStyleCounts(); consecutiveChairHits = 0;
         isMyTurn = true; canAttemptPin = false;
         pinAttemptedThisTurn = false; canAttemptFinisherPin = false; canAttemptSuperPin = false;
         drawMovesToFive(); updateAllUI();
