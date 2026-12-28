@@ -72,7 +72,6 @@ function drawMovesToFive(isInitial = false) {
 }
 
 function initiateAttack(cardData) {
-    pendingAttackCard = cardData;
     const isSub = isSubmissionCard(cardData);
     const styleBonus = getStyleDamageBonus(myCharacterData, cardData);
     const passiveHaz = isSub ? 0 : getPassiveHazardBonus();
@@ -81,8 +80,12 @@ function initiateAttack(cardData) {
     const enrichedCard = {
         ...cardData,
         effectiveBaseDamage: (Number(cardData.damage) || 0) + styleBonus + passiveHaz + activeHaz.dmgBonus,
-        usedHazardCount: activeHaz.count
+        usedHazardCount: activeHaz.count,
+        hazardDmgBonus: passiveHaz + activeHaz.dmgBonus
     };
+
+    // Сохраняем enrichedCard со всеми уже посчитанными бонусами конструкций!
+    pendingAttackCard = enrichedCard;
 
     addBattleLog(`Ты проводишь приём «${cardData.name}»`);
     if (cardData.cardCategory === 'BigMatchFinisher') return executeBigMatchFinisher(enrichedCard);
@@ -150,7 +153,8 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     targets.forEach(part => {
         const totalDmg = baseDmg + opponentState.damageTokens[part];
         opponentState.parts[part] = Math.max(0, opponentState.parts[part] - totalDmg);
-        addBattleLog(`Урон ${totalDmg} в ${PART_NAMES_RU[part]} соперника (осталось HP: ${opponentState.parts[part]})`);
+        const hazNote = cardData.hazardDmgBonus > 0 ? ` (вкл. +${cardData.hazardDmgBonus} от Hazard)` : '';
+        addBattleLog(`Урон ${totalDmg}${hazNote} в ${PART_NAMES_RU[part]} соперника (осталось HP: ${opponentState.parts[part]})`);
 
         if (opponentState.parts[part] <= 0) {
             if (opponentState.damageTokens[part] < 3) {
