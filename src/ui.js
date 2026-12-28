@@ -67,10 +67,7 @@ function createCardVisual(scene, x, y, data, isDraggable) {
 
     let mid = '';
     if (data.cardCategory === 'Character') mid = `${formatCharacterStyles(data)}`;
-    else if (data.cardCategory === 'BigMatchFinisher') {
-        const styleTag = data.style ? `[${data.style}]` : '';
-        mid = `BMF ${styleTag}\n[${data.target || '-'}]`;
-    } else if (data.hcType === 'Hazard') {
+    else if (data.hcType === 'Hazard') {
         mid = data.hazardMode === 'passive' ? 'ПАССИВ\n+1 DMG' : `+${data.damage} DMG\nИсп: ${data.currentUses !== undefined ? data.currentUses : data.uses}`;
     } else if (data.damage !== undefined) {
         const styleTag = data.style ? ` [${data.style}]` : '';
