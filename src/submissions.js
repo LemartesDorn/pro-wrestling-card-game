@@ -8,20 +8,20 @@ function isSubmissionCard(cardData) {
     return false;
 }
 
-function startSubmissionSequence(cardData, isFinisher) {
-    activeSubmission = { cardData: cardData, round: 1, isFinisher: isFinisher };
+function startSubmissionSequence(cardData, isFinisher, isBmf = false) {
+    activeSubmission = { cardData: cardData, round: 1, isFinisher: isFinisher, isBmf: isBmf };
     processSubmissionRound();
 }
 
 function processSubmissionRound() {
     if (!activeSubmission) return;
-    const { cardData, round, isFinisher } = activeSubmission;
-    const roundTitle = `${isFinisher ? 'ФИНИШЁР-БОЛЕВОЙ' : 'БОЛЕВОЙ ЗАХВАТ'} — РАУНД ${round}/5`;
-    addBattleLog(`${roundTitle}: «${cardData.name}»`);
+    const { cardData, round, isFinisher, isBmf } = activeSubmission;
+    const titlePrefix = isBmf ? 'БОЛЕВОЙ BMF' : (isFinisher ? 'ФИНИШЁР-БОЛЕВОЙ' : 'БОЛЕВОЙ ЗАХВАТ');
+    addBattleLog(`${titlePrefix} — РАУНД ${round}/5: «${cardData.name}»`);
 
     const rawTargets = Array.isArray(cardData.target) ? cardData.target : String(cardData.target || '').split(new RegExp('[,/]+'));
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
-    const styleBonus = isFinisher ? 0 : getStyleDamageBonus(myCharacterData, cardData);
+    const styleBonus = (isFinisher || isBmf) ? 0 : getStyleDamageBonus(myCharacterData, cardData);
     const baseDmg = (Number(cardData.damage) || 0) + styleBonus;
 
     let hitExistingInjury = false;
@@ -60,7 +60,7 @@ function processSubmissionRound() {
         return;
     }
 
-    if (!isFinisher) {
+    if (!isFinisher && !isBmf) {
         showNotification(gameScene, `Раунд ${round}: ожидание реакции соперника...`);
         sendNetworkData({ type: 'SUBMISSION_ESCAPE_PROMPT', cardData: cardData, round: round });
     } else {
@@ -70,7 +70,7 @@ function processSubmissionRound() {
 
 function rollSubmissionCheck(escapedByDiscard) {
     if (!activeSubmission) return;
-    const { cardData, round, isFinisher } = activeSubmission;
+    const { cardData, round, isFinisher, isBmf } = activeSubmission;
 
     if (escapedByDiscard) {
         activeSubmission = null;
@@ -84,25 +84,25 @@ function rollSubmissionCheck(escapedByDiscard) {
 
     const r = rollD20WithPenalty(playerState);
     const oppFat = getFatigue(opponentState);
-    const threshold = isFinisher ? (oppFat + 5) : oppFat;
-    const isHeld = (r.raw !== 20) && (r.total <= threshold);
+    const bonusVal = isBmf ? 10 : (isFinisher ? 5 : 0);
+    const threshold = oppFat + bonusVal;
+
+    // У болевого BMF критического реверса на 20 нет
+    const isCritFail = (!isBmf) && (r.raw === 20);
+    const isHeld = (!isCritFail) && (r.total <= threshold);
 
     showDiceRollAnimation(gameScene, {
         label: `БОЛЕВОЙ РАУНД ${round}/5 (Нужно <= ${threshold})`,
-        raw: r.raw,
-        penalty: r.penalty,
-        total: r.total,
-        isSuccess: isHeld,
-        isCritFail: r.raw === 20
+        raw: r.raw, penalty: r.penalty, total: r.total,
+        isSuccess: isHeld, isCritFail: isCritFail
     }, true);
 
     setTimeout(() => {
-        const bonusStr = isFinisher ? ' + 5 финишёр' : '';
+        const bonusStr = bonusVal > 0 ? ` + ${bonusVal}` : '';
         const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
-        const msg = `ПРОВЕРКА БОЛЕВОГО Р.${round} (d20): ${r.total}${penStr} (Порог: ${oppFat}${bonusStr})`;
-        addBattleLog(msg);
+        addBattleLog(`ПРОВЕРКА БОЛЕВОГО Р.${round} (d20): ${r.total}${penStr} (Порог: ${oppFat}${bonusStr})`);
 
-        if (r.raw === 20) {
+        if (isCritFail) {
             activeSubmission = null;
             pendingAttackCard = null;
             showNotification(gameScene, 'КРИТИЧЕСКИЙ РЕВЕРС (20) НА БОЛЕВОМ! Сброс руки, моментума и хода!');
@@ -145,6 +145,7 @@ function handleSubmissionVictory() {
         canAttemptPin = false;
         pinAttemptedThisTurn = false;
         canAttemptFinisherPin = false;
+        canAttemptSuperPin = false;
         drawMovesToFive();
         updateAllUI();
         sendNetworkData({ type: 'SUBMISSION_NO_WIN_PENALTY' });
