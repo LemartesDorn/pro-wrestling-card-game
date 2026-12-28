@@ -9,9 +9,9 @@ const HARDCORE_FALLBACK_POOL = new Array(
     { name: 'Steel Ladder', hcType: 'Hazard', hazardMode: 'active', damage: 3, uses: 2, effect: 'Активный Hazard (2 исп.). +3 урона к следующему неболевому приёму.' }
 );
 
-let activeEffectZoneItems = new Array(); // Предметы в Зоне эффектов (оружие и Hazard)
-let stagedRingHazards = new Array();     // Активные Hazard, перетянутые на ринг для текущего приёма
-let consecutiveChairHits = 0;            // Счётчик ударов стулом подряд для спецэффекта
+let activeEffectZoneItems = new Array();
+let stagedRingHazards = new Array();
+let consecutiveChairHits = 0;
 
 function drawHardcoreCardWithCost() {
     if (!playerHand || playerHand.length < 2) {
@@ -72,23 +72,19 @@ function stageHazardOntoRing(itemUid, sync = true) {
 function resolveStagedHazardsAfterAttack(wasSuccess, sync = true) {
     if (stagedRingHazards.length === 0) return;
 
-    const returned = new Array();
     const broken = new Array();
-
     stagedRingHazards.forEach(h => {
-        if (wasSuccess && h.currentUses !== null) {
-            h.currentUses -= 1;
-        }
+        if (wasSuccess && h.currentUses !== null) h.currentUses -= 1;
         if (h.currentUses !== null && h.currentUses <= 0) {
             broken.push(h);
             discardPileData.push(h);
         } else {
-            returned.push(h);
             activeEffectZoneItems.push(h);
         }
     });
 
     stagedRingHazards = new Array();
+    if (typeof removeStagedHazardsFromRing === 'function') removeStagedHazardsFromRing();
     if (typeof renderEffectZone === 'function') renderEffectZone();
     updateDiscardText();
 
