@@ -49,6 +49,38 @@ function normalizeTargetPart(raw) {
     return null;
 }
 
+// Единая функция нанесения урона с переносом избыточного урона через пороги жетонов
+function applyDamageToPart(targetState, part, baseDamage, note = '') {
+    const totalIncoming = baseDamage + (targetState.damageTokens[part] || 0);
+    addBattleLog(`Урон ${totalIncoming}${note} в ${PART_NAMES_RU[part]} соперника`);
+
+    if (targetState.injuries[part]) {
+        targetState.parts[part] = 0;
+        return;
+    }
+
+    let remaining = totalIncoming;
+    while (remaining > 0 && !targetState.injuries[part]) {
+        if (remaining < targetState.parts[part]) {
+            targetState.parts[part] -= remaining;
+            remaining = 0;
+        } else {
+            remaining -= targetState.parts[part];
+            if (targetState.damageTokens[part] < 3) {
+                targetState.damageTokens[part] += 1;
+                targetState.parts[part] = MAX_PART_HP[part];
+                addBattleLog(`Жетон повреждения (${targetState.damageTokens[part]}/3) на ${PART_NAMES_RU[part]}!`);
+            } else {
+                targetState.parts[part] = 0;
+                targetState.injuries[part] = true;
+                remaining = 0;
+                addBattleLog(`ЖЕТОН ТРАВМЫ на ${PART_NAMES_RU[part]} (+1 к d20)!`);
+            }
+        }
+    }
+    addBattleLog(`Осталось HP (${PART_NAMES_RU[part]}): ${targetState.parts[part]} [Повр: ${targetState.damageTokens[part]}/3]`);
+}
+
 function drawMovesToFive(isInitial = false) {
     const fallbackMoves = new Array(
         { name: 'Hurricanrana', style: 'A', damage: 3, target: 'head' },
@@ -84,9 +116,7 @@ function initiateAttack(cardData) {
         hazardDmgBonus: passiveHaz + activeHaz.dmgBonus
     };
 
-    // Сохраняем enrichedCard со всеми уже посчитанными бонусами конструкций!
     pendingAttackCard = enrichedCard;
-
     addBattleLog(`Ты проводишь приём «${cardData.name}»`);
     if (cardData.cardCategory === 'BigMatchFinisher') return executeBigMatchFinisher(enrichedCard);
     if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(enrichedCard);
@@ -101,8 +131,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     const hazardCount = Number(cardData.usedHazardCount) || 0;
 
     if (wasBlocked) {
-        pendingAttackCard = null;
-        consecutiveChairHits = 0;
+        pendingAttackCard = null; consecutiveChairHits = 0;
         resolveStagedHazardsAfterAttack(false, true);
         showNotification(gameScene, 'Соперник заблокировал приём!');
         addBattleLog(`Соперник заблокировал приём «${cardData.name}» сбросом карты`);
@@ -123,18 +152,13 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         }
     }
 
-    // Убираем конструкции с ринга и списываем 1 заряд прочности
     resolveStagedHazardsAfterAttack(true, true);
 
-    if (isFinisher) {
-        playerState.momentum = 0;
-        opponentState.momentum = 0;
-    } else {
+    if (isFinisher) { playerState.momentum = 0; opponentState.momentum = 0; }
+    else {
         const extraMom = (Number(cardData.bonusMomentum) || 0) + hazardCount;
         playerState.momentum = Math.min(10, playerState.momentum + 1 + extraMom);
-        if (opponentState.momentum < 10) {
-            opponentState.momentum = Math.max(0, opponentState.momentum - (1 + hazardCount));
-        }
+        if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - (1 + hazardCount));
     }
 
     if (cardData.cardCategory === 'Move') registerSuccessfulMoveForBmf(cardData);
@@ -149,42 +173,21 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
     const had3HeadDmgTokens = opponentState.damageTokens.head >= 3;
     const baseDmg = cardData.effectiveBaseDamage !== undefined ? Number(cardData.effectiveBaseDamage) : (Number(cardData.damage) || 0);
+    const hazNote = cardData.hazardDmgBonus > 0 ? ` (вкл. +${cardData.hazardDmgBonus} от Hazard)` : '';
 
-    targets.forEach(part => {
-        const totalDmg = baseDmg + opponentState.damageTokens[part];
-        opponentState.parts[part] = Math.max(0, opponentState.parts[part] - totalDmg);
-        const hazNote = cardData.hazardDmgBonus > 0 ? ` (вкл. +${cardData.hazardDmgBonus} от Hazard)` : '';
-        addBattleLog(`Урон ${totalDmg}${hazNote} в ${PART_NAMES_RU[part]} соперника (осталось HP: ${opponentState.parts[part]})`);
-
-        if (opponentState.parts[part] <= 0) {
-            if (opponentState.damageTokens[part] < 3) {
-                opponentState.damageTokens[part] += 1;
-                opponentState.parts[part] = MAX_PART_HP[part];
-                addBattleLog(`Жетон повреждения (${opponentState.damageTokens[part]}/3) на ${PART_NAMES_RU[part]}!`);
-            } else {
-                opponentState.parts[part] = 0;
-                if (!opponentState.injuries[part]) {
-                    opponentState.injuries[part] = true;
-                    addBattleLog(`ЖЕТОН ТРАВМЫ на ${PART_NAMES_RU[part]} (+1 к d20)!`);
-                }
-            }
-        }
-    });
+    targets.forEach(part => applyDamageToPart(opponentState, part, baseDmg, hazNote));
 
     let forceChairKoRoll = false;
     if (cardData.specialEffect === 'chair_ko') {
         consecutiveChairHits += 1;
         if (consecutiveChairHits >= 3) { forceChairKoRoll = true; consecutiveChairHits = 0; }
-    } else {
-        consecutiveChairHits = 0;
-    }
+    } else consecutiveChairHits = 0;
 
     if (cardData.specialEffect === 'bleed_1') {
         opponentState.bleeding = Math.min(3, (Number(opponentState.bleeding) || 0) + 1);
         addBattleLog(`У соперника открылось кровотечение (${opponentState.bleeding}/3)!`);
     } else if (cardData.specialEffect === 'discard_hand') {
-        opponentHandCount = 0;
-        sendNetworkData({ type: 'BMF_DISCARD_HAND' });
+        opponentHandCount = 0; sendNetworkData({ type: 'BMF_DISCARD_HAND' });
         addBattleLog('Грязный приём! Соперник сбрасывает всю руку!');
     } else if (cardData.specialEffect === 'lose_mom_2') {
         opponentState.momentum = Math.max(0, opponentState.momentum - 2);
@@ -202,3 +205,4 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     updateAllUI(); syncGameState();
     checkPostHitRolls(targets, had3HeadDmgTokens, triggerDq, forceChairKoRoll);
 }
+
