@@ -36,25 +36,10 @@ function processSubmissionRound() {
 
     targets.forEach(part => {
         const alreadyInjured = Boolean(opponentState.injuries && opponentState.injuries[part]);
-        const totalDmg = baseDmg + opponentState.damageTokens[part];
+        const totalDmg = baseDmg + (opponentState.damageTokens[part] || 0);
         if (totalDmg > 0 && alreadyInjured) hitExistingInjury = true;
 
-        opponentState.parts[part] = Math.max(0, opponentState.parts[part] - totalDmg);
-        addBattleLog(`Раунд ${round}: урон ${totalDmg} в ${PART_NAMES_RU[part]} соперника (HP: ${opponentState.parts[part]})`);
-
-        if (opponentState.parts[part] <= 0) {
-            if (opponentState.damageTokens[part] < 3) {
-                opponentState.damageTokens[part] += 1;
-                opponentState.parts[part] = MAX_PART_HP[part];
-                addBattleLog(`Жетон повреждения (${opponentState.damageTokens[part]}/3) на ${PART_NAMES_RU[part]}!`);
-            } else {
-                opponentState.parts[part] = 0;
-                if (!opponentState.injuries[part]) {
-                    opponentState.injuries[part] = true;
-                    addBattleLog(`ЖЕТОН ТРАВМЫ на ${PART_NAMES_RU[part]} (+1 к d20)! У соперника есть шанс вырваться!`);
-                }
-            }
-        }
+        applyDamageToPart(opponentState, part, baseDmg, ` (Раунд ${round})`);
     });
 
     updateAllUI();
@@ -167,3 +152,4 @@ function handleSubmissionVictory() {
         showNotification(gameScene, 'Сдача! Победа сабмишеном отключена — ты начинаешь новый ход!');
     }
 }
+
