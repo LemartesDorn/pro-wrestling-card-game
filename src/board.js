@@ -162,9 +162,16 @@ function clearRingToDiscard() {
     if (!gameScene || ringCards.length === 0) return;
     ringCards.forEach((card) => {
         const d = card.cardData || {};
-        const keepOutOfDiscard = (d.cardCategory === 'Finisher') || (d.cardCategory === 'BigMatchFinisher') || (d.hcType === 'Weapon') || (d.hcType === 'Hazard');
-        if (!keepOutOfDiscard) discardPileData.push(d);
-        gameScene.tweens.add({ targets: card, x: 902, y: 460, scaleX: 0.4, scaleY: 0.4, alpha: 0, duration: 250, onComplete: () => card.destroy() });
+        // В сброс НЕ дублируем финишёры и визуальные копии оружия/конструкций (оригиналы которых лежат в Зоне эффектов)
+        const skipDiscardPush = (d.cardCategory === 'Finisher') || (d.cardCategory === 'BigMatchFinisher') || (d.hcType === 'Weapon') || (d.hcType === 'Hazard');
+        if (!skipDiscardPush) discardPileData.push(d);
+
+        const destX = skipDiscardPush ? 110 : 902;
+        const destY = skipDiscardPush ? 365 : 460;
+        gameScene.tweens.add({
+            targets: card, x: destX, y: destY, scaleX: 0.4, scaleY: 0.4, alpha: 0, duration: 250,
+            onComplete: () => card.destroy()
+        });
     });
     ringCards = new Array();
     updateDiscardText(); syncGameState();
