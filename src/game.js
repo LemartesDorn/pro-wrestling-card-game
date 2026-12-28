@@ -115,7 +115,16 @@ function create() {
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
 
-            // 1. Если выкладываем Оружие или Hazard с руки -> уходит в Зону эффектов без боя
+            // Запрет проводить хардкор-приёмы и удары оружием через активные конструкции на ринге
+            const isWeaponOrHardcore = (playedData.cardCategory === 'Hardcore') || (playedData.hcType === 'Weapon');
+            if (stagedRingHazards.length > 0 && isWeaponOrHardcore) {
+                showNotification(scene, 'Хардкор-приёмы и удары оружием нельзя проводить через конструкции!');
+                if (obj.isEffectZoneItem) renderEffectZone();
+                else renderPlayerHand();
+                return;
+            }
+
+            // 1. Выкладываем Оружие или Hazard с руки -> уходит в Зону эффектов без боя
             if (!obj.isEffectZoneItem && playedData.cardCategory === 'Hardcore' && (playedData.hcType === 'Weapon' || playedData.hcType === 'Hazard')) {
                 playerHand.splice(obj.handIndex, 1);
                 renderPlayerHand(); syncGameState();
@@ -123,14 +132,14 @@ function create() {
                 return;
             }
 
-            // 2. Если перетягиваем активный Hazard из Зоны эффектов на ринг -> добавляем в "башню" для следующего приёма
+            // 2. Перетягиваем активный Hazard из Зоны эффектов на ринг -> добавляем в "башню"
             if (obj.isEffectZoneItem && playedData.hcType === 'Hazard') {
                 stageHazardOntoRing(playedData.uid, true);
                 addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
                 return;
             }
 
-            // 3. Если атакуем Оружием из Зоны эффектов
+            // 3. Атакуем Оружием из Зоны эффектов
             if (obj.isEffectZoneItem && playedData.hcType === 'Weapon') {
                 renderEffectZone();
                 const launchWeaponAttack = (chosenTarget) => {
@@ -173,4 +182,3 @@ function finishMyTurn() {
     showNotification(gameScene, 'Ход передан сопернику');
     sendNetworkData({ type: 'END_TURN' });
 }
-
