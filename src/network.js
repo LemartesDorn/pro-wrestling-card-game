@@ -98,6 +98,15 @@ function handleIncomingMessage(rawMessage, statusMsg) {
             addCardToRing(createCardVisual(gameScene, 512, 370, data.cardData, false));
             if (data.cardData.cardCategory === 'Move') openDefenseModal(gameScene, data.cardData);
         });
+    } else if (data.type === 'BMF_DISCARD_HAND') {
+        playerHand.forEach(c => {
+            discardPileData.push(c);
+            animateCardToDiscard(gameScene, c, 545, 690);
+        });
+        playerHand = new Array();
+        renderPlayerHand();
+        updateDiscardText();
+        showNotification(gameScene, 'Big Match Finisher соперника заставил тебя сбросить всю руку!');
     } else if (data.type === 'SUBMISSION_ESCAPE_PROMPT') {
         openSubmissionEscapeModal(gameScene, data.cardData, data.round);
     } else if (data.type === 'SUBMISSION_ESCAPE_RESPONSE') {
@@ -133,7 +142,7 @@ function handleIncomingMessage(rawMessage, statusMsg) {
         playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
         renderPlayerHand(); updateDiscardText(); syncGameState();
     } else if (data.type === 'DICE_ANIMATION') {
-        showDiceRollAnimation(gameScene, data.rollData, false);        
+        showDiceRollAnimation(gameScene, data.rollData, false);
     } else if (data.type === 'MATCH_OVER') {
         showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
     }
@@ -151,4 +160,3 @@ function syncGameState() {
         senderHandCount: playerHand.length, discardPile: discardPileData
     });
 }
-
