@@ -70,13 +70,16 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     else if (data.cardCategory === 'BigMatchFinisher') {
         const styleTag = data.style ? `[${data.style}]` : '';
         mid = `BMF ${styleTag}\n[${data.target || '-'}]`;
+    } else if (data.hcType === 'Hazard') {
+        mid = data.hazardMode === 'passive' ? 'ПАССИВ\n+1 DMG' : `+${data.damage} DMG\nИсп: ${data.currentUses !== undefined ? data.currentUses : data.uses}`;
     } else if (data.damage !== undefined) {
         const styleTag = data.style ? ` [${data.style}]` : '';
-        mid = `DMG: ${data.damage}${styleTag}\n[${data.target || '-'}]`;
+        const usesStr = data.uses !== undefined ? ` (${data.currentUses !== undefined ? data.currentUses : data.uses})` : '';
+        mid = `DMG: ${data.damage}${styleTag}${usesStr}\n[${data.target || '-'}]`;
     }
 
-    const stats = scene.add.text(0, 8, mid, { fontSize: '11px', fill: statCol, fontStyle: 'bold', align: 'center', wordWrap: { width: 86 } }).setOrigin(0.5);
-    const typeLabel = data.cardCategory === 'Character' ? (data.ownerLabel || 'Character') : (isUsable ? `${data.cardCategory || ''}` : 'ЧУЖОЙ СТИЛЬ');
+    const stats = scene.add.text(0, 8, mid, { fontSize: '10px', fill: statCol, fontStyle: 'bold', align: 'center', wordWrap: { width: 86 } }).setOrigin(0.5);
+    const typeLabel = data.cardCategory === 'Character' ? (data.ownerLabel || 'Character') : (data.hcType ? data.hcType : (isUsable ? `${data.cardCategory || ''}` : 'ЧУЖОЙ СТИЛЬ'));
     const type = scene.add.text(0, 46, typeLabel, { fontSize: '9px', fill: isUsable ? '#ddd' : '#d9534f' }).setOrigin(0.5);
     c.add(new Array(bg, title, stats, type));
 
@@ -106,7 +109,8 @@ function createZone(scene, x, y, w, h, color, title) {
 function formatStatusString(state) {
     const fatigue = getFatigue(state);
     const injCount = getInjuryCount(state);
-    const bleed = state.bleeding ? 'КРОВЬ: ДА (+1)' : 'КРОВЬ: НЕТ';
+    const bleedVal = Number(state.bleeding) || 0;
+    const bleed = bleedVal > 0 ? `КРОВЬ: ${bleedVal}/3 (+${bleedVal})` : 'КРОВЬ: 0/3';
     const d = state.damageTokens || { head: 0, body: 0, arms: 0, legs: 0 };
     const i = state.injuries || { head: false, body: false, arms: false, legs: false };
 
