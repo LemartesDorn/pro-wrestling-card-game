@@ -1,7 +1,7 @@
 const BMF_PRESETS = {
-    A: { name: 'Acrobatic BMF (450 Splash)', style: 'A', target: 'body', effect: 'Травмирует Тело (0 HP, 3 повр., травма), Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
-    P: { name: 'Power BMF (Burning Hammer)', style: 'P', target: 'body', effect: 'Травмирует Тело (0 HP, 3 повр., травма), Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
-    T: { name: 'Technical BMF (Tiger Driver 91)', style: 'T', target: 'head', effect: 'Травмирует Голову (0 HP, 3 повр., травма), Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
+    A: { name: 'Acrobatic BMF (450 Splash)', style: 'A', damage: 20, target: 'body', effect: '20 урона в Тело, Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
+    P: { name: 'Power BMF (Burning Hammer)', style: 'P', damage: 20, target: 'body', effect: '20 урона в Тело, Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
+    T: { name: 'Technical BMF (Tiger Driver 91)', style: 'T', damage: 20, target: 'head', effect: '20 урона в Голову, Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
     S: { name: 'Submission BMF (Cattle Mutilation)', style: 'S', damage: 5, target: 'arms, legs', isSubmission: true, isBmfSub: true, effect: 'Болевой (5 урона в Руки и Ноги), сброс руки соперника, бонус +10, без крит. реверса' }
 };
 
@@ -70,16 +70,19 @@ function executeBigMatchFinisher(cardData) {
         return;
     }
 
+    // Обычный BMF (A, P, T): наносит 20 базового урона (+ бонус конструкций) с переносом через пороги
     pendingAttackCard = null;
     const part = normalizeTargetPart(cardData.target) || 'body';
-    opponentState.damageTokens[part] = 3;
-    opponentState.parts[part] = 0;
-    opponentState.injuries[part] = true;
+    const baseDmg = cardData.effectiveBaseDamage !== undefined ? Number(cardData.effectiveBaseDamage) : 20;
+    const hazNote = cardData.hazardDmgBonus > 0 ? ` (вкл. +${cardData.hazardDmgBonus} от Hazard)` : '';
+
+    applyDamageToPart(opponentState, part, baseDmg, hazNote);
 
     canAttemptSuperPin = true;
-    addBattleLog(`Проведён BMF «${cardData.name}»! Конечность (${PART_NAMES_RU[part]}) травмирована, рука соперника сброшена. Доступно Супер-удержание (+10)!`);
+    addBattleLog(`Проведён BMF «${cardData.name}»! Рука соперника сброшена. Доступно Супер-удержание (+10)!`);
 
     updateAllUI();
     syncGameState();
     if (hazardCount > 0) checkPostHitRolls(new Array(part), false, true, false);
 }
+
