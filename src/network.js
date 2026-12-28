@@ -122,8 +122,9 @@ function handleIncomingMessage(rawMessage, statusMsg) {
         if (data.discardPile) { discardPileData = data.discardPile; updateDiscardText(); }
         updateAllUI();
     } else if (data.type === 'END_TURN') {
-        clearRingToDiscard(); isMyTurn = true; canAttemptPin = false;
-        pinAttemptedThisTurn = false; canAttemptFinisherPin = false;
+        clearRingToDiscard(); resetTurnStyleCounts();
+        isMyTurn = true; canAttemptPin = false;
+        pinAttemptedThisTurn = false; canAttemptFinisherPin = false; canAttemptSuperPin = false;
         drawMovesToFive(); updateAllUI();
         showNotification(gameScene, 'ТВОЙ ХОД! Добор до 5 карт.');
     } else if (data.type === 'LOG_EVENT') {
