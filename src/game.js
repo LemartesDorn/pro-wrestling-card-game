@@ -26,9 +26,12 @@ function create() {
     playerHand = new Array();
     battleLog = new Array();
     activeSubmission = null;
+    unlockedBmfData = null;
+    resetTurnStyleCounts();
     canAttemptPin = false;
     pinAttemptedThisTurn = false;
     canAttemptFinisherPin = false;
+    canAttemptSuperPin = false;
     myStyleSelected = false;
     opponentStyleSelected = false;
 
@@ -63,18 +66,19 @@ function create() {
     turnTextObj = scene.add.text(110, 212, '', { fontSize: '13px', fontStyle: 'bold', padding: { x: 8, y: 4 }, backgroundColor: '#111' }).setOrigin(0.5);
     createButton(scene, 110, 245, 150, 28, 0x4a5568, 'ЛОГ БОЯ', () => openBattleLogViewer(scene));
 
-    // Тестовое условие: Хосту (первому игроку) даём болевой финишёр, Гостю — обычный ударный
     const finData = isMyTurn
         ? { name: 'Anaconda Vise (Sub)', damage: 2, target: 'head, arms', type: 'submission', isSubmission: true }
         : { name: 'Curb Stomp', damage: 10, target: 'head' };
     playerFinisherCardObj = createCardVisual(scene, 110, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
     playerFinisherCardObj.isFinisherSlot = true;
 
-    createZone(scene, 215, 690, 92, 120, 0x555555, 'BIG MATCH\nFINISHER\n(Заблокирован)');
+    createZone(scene, 215, 690, 92, 120, 0x555555, 'BIG MATCH\nFINISHER\n(5 приёмов)');
 
-    finisherPinButtonObj = createButton(scene, 910, 550, 180, 36, 0x9b5de5, 'УДЕРЖАНИЕ (ФИНИШЁР)', () => attemptPinfall(true));
+    superPinButtonObj = createButton(scene, 910, 508, 180, 34, 0xd4af37, 'СУПЕР-УДЕРЖАНИЕ (+10)', () => attemptPinfall('super'));
+    superPinButtonObj.setVisible(false);
+    finisherPinButtonObj = createButton(scene, 910, 550, 180, 34, 0x9b5de5, 'УСИЛЕННОЕ УДЕРЖАНИЕ (+5)', () => attemptPinfall('enhanced'));
     finisherPinButtonObj.setVisible(false);
-    pinButtonObj = createButton(scene, 910, 595, 180, 36, 0xd4af37, 'УДЕРЖАНИЕ (ОБЫЧНОЕ)', () => attemptPinfall(false));
+    pinButtonObj = createButton(scene, 910, 592, 180, 34, 0x2b6cb0, 'УДЕРЖАНИЕ (ОБЫЧНОЕ)', () => attemptPinfall('normal'));
     pinButtonObj.setVisible(false);
 
     createButton(scene, 910, 645, 180, 40, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
@@ -110,24 +114,29 @@ function create() {
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setVisible(false); }
+            else if (obj.isBmfSlot) { obj.destroy(); }
             else if (obj.handIndex !== undefined) { playerHand.splice(obj.handIndex, 1); renderPlayerHand(); }
 
             playCardShowcaseAnimation(scene, playedData, () => {
                 addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
+                if (playedData.cardCategory === 'BigMatchFinisher' && !playedData.isBmfSub) {
+                    setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 900);
+                }
             });
             initiateAttack(playedData);
         } else {
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setScale(1); }
+            else if (obj.isBmfSlot) { obj.x = 215; obj.y = 690; obj.setScale(1); }
             else renderPlayerHand();
         }
     });
 }
 
 function finishMyTurn() {
-    clearRingToDiscard(); isMyTurn = false; canAttemptPin = false;
-    pinAttemptedThisTurn = false; canAttemptFinisherPin = false;
+    clearRingToDiscard(); resetTurnStyleCounts();
+    isMyTurn = false; canAttemptPin = false;
+    pinAttemptedThisTurn = false; canAttemptFinisherPin = false; canAttemptSuperPin = false;
     updateAllUI(); addBattleLog('Ты завершил ход');
     showNotification(gameScene, 'Ход передан сопернику');
     sendNetworkData({ type: 'END_TURN' });
 }
-
