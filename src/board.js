@@ -5,6 +5,7 @@ let playerHandGroup = null;
 let playerFinisherCardObj = null;
 let playerBmfCardObj = null;
 let playerHandVisuals = new Array();
+let effectZoneGroup = null;
 
 let myCharacterCardObj = null;
 let opponentCharacterCardObj = null;
@@ -24,14 +25,32 @@ function refreshCharacterCards() {
 
 function refreshBmfSlotVisual() {
     if (!gameScene) return;
-    if (playerBmfCardObj) {
-        playerBmfCardObj.destroy();
-        playerBmfCardObj = null;
-    }
+    if (playerBmfCardObj) { playerBmfCardObj.destroy(); playerBmfCardObj = null; }
     if (unlockedBmfData) {
         playerBmfCardObj = createCardVisual(gameScene, 215, 690, unlockedBmfData, true);
         playerBmfCardObj.isBmfSlot = true;
     }
+}
+
+function renderEffectZone() {
+    if (!gameScene || !effectZoneGroup) return;
+    effectZoneGroup.clear(true, true);
+
+    const count = activeEffectZoneItems.length;
+    if (count === 0) return;
+
+    const stepY = Math.min(34, 130 / Math.max(1, count));
+    const startY = 365 - ((count - 1) * stepY) / 2;
+
+    activeEffectZoneItems.forEach((item, idx) => {
+        const canDrag = (item.hcType === 'Weapon') || (item.hcType === 'Hazard' && item.hazardMode === 'active');
+        const cObj = createCardVisual(gameScene, 110, startY + idx * stepY, item, canDrag);
+        cObj.setScale(0.75);
+        cObj.isEffectZoneItem = true;
+        cObj.baseX = 110;
+        cObj.baseY = startY + idx * stepY;
+        effectZoneGroup.add(cObj);
+    });
 }
 
 function animateCardToDiscard(scene, cardData, startX, startY) {
@@ -41,10 +60,8 @@ function animateCardToDiscard(scene, cardData, startX, startY) {
     scene.children.bringToTop(flyingCard);
 
     scene.tweens.add({
-        targets: flyingCard,
-        x: 902, y: 460, scaleX: 0.35, scaleY: 0.35, alpha: 0,
-        duration: 380, ease: 'Power2',
-        onComplete: () => flyingCard.destroy()
+        targets: flyingCard, x: 902, y: 460, scaleX: 0.35, scaleY: 0.35, alpha: 0,
+        duration: 380, ease: 'Power2', onComplete: () => flyingCard.destroy()
     });
 }
 
@@ -61,20 +78,11 @@ function renderPlayerHand() {
 
     playerHand.forEach((cData, idx) => {
         const baseX = startX + idx * spacing;
-        const baseY = 690;
-        const cardObj = createCardVisual(gameScene, baseX, baseY, cData, true);
-        cardObj.handIndex = idx;
-        cardObj.baseX = baseX;
-        cardObj.baseY = baseY;
+        const cardObj = createCardVisual(gameScene, baseX, 690, cData, true);
+        cardObj.handIndex = idx; cardObj.baseX = baseX; cardObj.baseY = 690;
 
-        cardObj.on('pointerover', () => {
-            if (cardObj.input && cardObj.input.dragState > 0) return;
-            highlightHandCard(idx);
-        });
-        cardObj.on('pointerout', () => {
-            if (cardObj.input && cardObj.input.dragState > 0) return;
-            resetHandCardsLayout();
-        });
+        cardObj.on('pointerover', () => { if (!cardObj.input || cardObj.input.dragState === 0) highlightHandCard(idx); });
+        cardObj.on('pointerout', () => { if (!cardObj.input || cardObj.input.dragState === 0) resetHandCardsLayout(); });
 
         playerHandGroup.add(cardObj);
         playerHandVisuals.push(cardObj);
@@ -90,8 +98,7 @@ function highlightHandCard(hoveredIdx) {
             gameScene.children.bringToTop(card);
             gameScene.tweens.add({ targets: card, x: card.baseX, y: card.baseY - 22, scaleX: 1.22, scaleY: 1.22, duration: 120, ease: 'Power2' });
         } else {
-            const offset = idx < hoveredIdx ? -24 : 24;
-            gameScene.tweens.add({ targets: card, x: card.baseX + offset, y: card.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
+            gameScene.tweens.add({ targets: card, x: card.baseX + (idx < hoveredIdx ? -24 : 24), y: card.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
         }
     });
 }
@@ -105,17 +112,13 @@ function resetHandCardsLayout() {
     });
 }
 
-function addCardToRing(cardObj) {
-    ringCards.push(cardObj);
-    arrangeRingCards();
-}
+function addCardToRing(cardObj) { ringCards.push(cardObj); arrangeRingCards(); }
 
 function arrangeRingCards() {
     if (!gameScene || ringCards.length === 0) return;
     const count = ringCards.length;
     const spacing = Math.min(105, 440 / count);
     const startX = 512 - ((count - 1) * spacing) / 2;
-
     ringCards.forEach((card, index) => {
         gameScene.tweens.add({ targets: card, x: startX + index * spacing, y: 370, duration: 150 });
         gameScene.children.bringToTop(card);
@@ -130,10 +133,7 @@ function removeFinishersFromRing() {
             const destX = cat === 'BigMatchFinisher' ? 215 : 110;
             gameScene.tweens.add({
                 targets: card, x: destX, y: 690, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 200,
-                onComplete: () => {
-                    card.destroy();
-                    if (cat === 'Finisher' && playerFinisherCardObj) playerFinisherCardObj.setVisible(true);
-                }
+                onComplete: () => { card.destroy(); if (cat === 'Finisher' && playerFinisherCardObj) playerFinisherCardObj.setVisible(true); }
             });
             return false;
         }
@@ -146,13 +146,13 @@ function removeFinishersFromRing() {
 function clearRingToDiscard() {
     if (!gameScene || ringCards.length === 0) return;
     ringCards.forEach((card) => {
-        const cat = card.cardData && card.cardData.cardCategory;
-        if (cat !== 'Finisher' && cat !== 'BigMatchFinisher') discardPileData.push(card.cardData);
+        const d = card.cardData || {};
+        const keepOutOfDiscard = (d.cardCategory === 'Finisher') || (d.cardCategory === 'BigMatchFinisher') || (d.hcType === 'Weapon') || (d.hcType === 'Hazard');
+        if (!keepOutOfDiscard) discardPileData.push(d);
         gameScene.tweens.add({ targets: card, x: 902, y: 460, scaleX: 0.4, scaleY: 0.4, alpha: 0, duration: 250, onComplete: () => card.destroy() });
     });
     ringCards = new Array();
-    updateDiscardText();
-    syncGameState();
+    updateDiscardText(); syncGameState();
 }
 
 function renderOpponentHand() {
@@ -160,12 +160,10 @@ function renderOpponentHand() {
     opponentHandGroup.clear(true, true);
     opponentCountText.setText(`Карт: ${opponentHandCount}`);
     if (opponentHandCount === 0) return;
-
     const spacing = Math.min(80, 500 / opponentHandCount);
     const startX = 565 - ((opponentHandCount - 1) * spacing) / 2;
     for (let i = 0; i < opponentHandCount; i++) {
-        const bg = gameScene.add.graphics().fillStyle(0x800808, 1).lineStyle(2, 0xd4af37, 1)
-            .fillRoundedRect(-32, -42, 64, 84, 5).strokeRoundedRect(-32, -42, 64, 84, 5);
+        const bg = gameScene.add.graphics().fillStyle(0x800808, 1).lineStyle(2, 0xd4af37, 1).fillRoundedRect(-32, -42, 64, 84, 5).strokeRoundedRect(-32, -42, 64, 84, 5);
         opponentHandGroup.add(gameScene.add.container(startX + i * spacing, 125).add(bg));
     }
 }
