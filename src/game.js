@@ -119,7 +119,8 @@ function create() {
 
             playCardShowcaseAnimation(scene, playedData, () => {
                 addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
-                if (playedData.cardCategory === 'BigMatchFinisher') {
+                // Обычный (не болевой) BMF уходит с ринга сразу; болевой BMF убирает submissions.js в конце захвата
+                if (playedData.cardCategory === 'BigMatchFinisher' && !playedData.isBmfSub) {
                     setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 900);
                 }
             });
