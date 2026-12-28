@@ -54,6 +54,7 @@ function drawMovesToFive(isInitial = false) {
         { name: 'Moonsault', style: 'A', damage: 4, target: 'body' },
         { name: 'Arm Bar', style: 'T', damage: 3, target: 'arms' },
         { name: 'Hype Taunt (+8 MOM)', style: 'T', damage: 0, target: 'body', bonusMomentum: 8, effect: 'Даёт +8 к моментуму' },
+        { name: 'BMF Boost (Счётчики = 4)', damage: 0, target: 'body', setAllStyleCounts4: true, effect: 'Ставит счётчики всех стилей за ход на 4/5' },
         { name: 'Powerbomb', style: 'P', damage: 5, target: 'body' },
         { name: 'Clothesline', style: 'P', damage: 4, target: 'head' },
         { name: 'Figure Four', style: 'S', damage: 2, target: 'legs', type: 'submission' },
@@ -75,6 +76,7 @@ function initiateAttack(cardData) {
     const enrichedCard = { ...cardData, effectiveBaseDamage: (Number(cardData.damage) || 0) + styleBonus };
 
     addBattleLog(`Ты проводишь приём «${cardData.name}»`);
+    if (cardData.cardCategory === 'BigMatchFinisher') return executeBigMatchFinisher(enrichedCard);
     if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(enrichedCard);
     if (cardData.cardCategory === 'Move') {
         showNotification(gameScene, 'Ожидание реакции соперника...');
@@ -101,10 +103,15 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - 1);
     }
 
+    // Успешный регулярный приём идёт в зачёт разблокировки BMF (5 за ход)
+    if (cardData.cardCategory === 'Move') {
+        registerSuccessfulMoveForBmf(cardData);
+    }
+
     if (isSubmissionCard(cardData)) {
         if (isFinisher) setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
         updateAllUI(); syncGameState();
-        return startSubmissionSequence(cardData, isFinisher);
+        return startSubmissionSequence(cardData, isFinisher, false);
     }
 
     pendingAttackCard = null;
