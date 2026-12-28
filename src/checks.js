@@ -2,9 +2,10 @@ function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
     if (targets.includes('head') && had3HeadDmgTokens) {
         const r = rollD20WithPenalty(playerState);
         const isKo = r.total <= 10;
+        const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
         showDiceRollAnimation(gameScene, { label: 'БРОСОК НА НОКАУТ (<= 10)', raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: isKo, isCritFail: false }, true);
         setTimeout(() => {
-            const msg = `БРОСОК НА НОКАУТ (d20): ${r.total}! ${isKo ? 'НОКАУТ!' : 'Соперник устоял!'}`;
+            const msg = `БРОСОК НА НОКАУТ (d20): ${r.total}${penStr}! ${isKo ? 'НОКАУТ!' : 'Соперник устоял!'}`;
             showNotification(gameScene, msg); addBattleLog(msg);
             if (isKo) {
                 if (!noDisqualification) return endMatch('ПОБЕДА НОКАУТОМ!', 'Ты нокаутировал соперника!');
@@ -16,9 +17,10 @@ function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
     if (category === 'Hardcore') {
         const r = rollD20WithPenalty(playerState);
         const isDq = r.total >= 11;
+        const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
         showDiceRollAnimation(gameScene, { label: 'DQ-БРОСОК (Нужно <= 10)', raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: !isDq, isCritFail: false }, true);
         setTimeout(() => {
-            const msg = `DQ-БРОСОК (d20): ${r.total}! ${isDq ? 'ДИСКВАЛИФИКАЦИЯ!' : 'Рефери не заметил!'}`;
+            const msg = `DQ-БРОСОК (d20): ${r.total}${penStr}! ${isDq ? 'ДИСКВАЛИФИКАЦИЯ!' : 'Рефери не заметил!'}`;
             showNotification(gameScene, msg); addBattleLog(msg);
             if (isDq) endMatch('ДИСКВАЛИФИКАЦИЯ!', 'Рефери дисквалифицировал тебя!');
         }, 1150);
@@ -46,7 +48,6 @@ function attemptPinfall(pinType = 'normal') {
     const bonusVal = pinType === 'super' ? 10 : (pinType === 'enhanced' ? 5 : 0);
     const threshold = oppFat + bonusVal;
 
-    // У Супер-удержания (после BMF) критического реверса на 20 нет
     const isCritFail = (pinType !== 'super') && (r.raw === 20);
     const isSuccess = (!isCritFail) && (r.total <= threshold);
 
@@ -58,8 +59,9 @@ function attemptPinfall(pinType = 'normal') {
     }, true);
 
     setTimeout(() => {
+        const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
         const bonusNote = bonusVal > 0 ? ` + ${bonusVal}` : '';
-        addBattleLog(`${labelTitle} (d20): ${r.total} (Порог: ${oppFat}${bonusNote})`);
+        addBattleLog(`${labelTitle} (d20): ${r.total}${penStr} (Порог: ${oppFat}${bonusNote})`);
 
         if (isCritFail) {
             showNotification(gameScene, 'РЕВЕРС (20)! Сброс руки, моментума и хода!');
