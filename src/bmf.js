@@ -49,11 +49,13 @@ function unlockBigMatchFinisher(styleCode) {
 }
 
 function executeBigMatchFinisher(cardData) {
+    const hazardCount = Number(cardData.usedHazardCount) || 0;
     unlockedBmfData = null;
     if (typeof refreshBmfSlotVisual === 'function') refreshBmfSlotVisual();
 
+    resolveStagedHazardsAfterAttack(true, true);
+
     sendNetworkData({ type: 'ATTACK_DECLARED', cardData: cardData });
-    // Заставляем соперника сбросить все карты с руки
     sendNetworkData({ type: 'BMF_DISCARD_HAND' });
     opponentHandCount = 0;
 
@@ -79,4 +81,5 @@ function executeBigMatchFinisher(cardData) {
 
     updateAllUI();
     syncGameState();
+    if (hazardCount > 0) checkPostHitRolls(new Array(part), false, true, false);
 }
