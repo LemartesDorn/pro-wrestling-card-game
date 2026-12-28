@@ -49,7 +49,7 @@ function openDefenseModal(scene, attackCard) {
     playerHand.forEach((cData, idx) => {
         const baseX = 512 - ((playerHand.length - 1) * spacing) / 2 + (idx * spacing);
         const cardBtn = createCardVisual(scene, baseX, 350, cData, false);
-        cardBtn.baseX = baseX; cardBtn.baseY = 350; cardBtn.setAlpha(1);
+        cardBtn.baseX = baseX; cardBtn.baseY = 350;
         cardBtn.setInteractive({ useHandCursor: true });
 
         cardBtn.on('pointerover', () => {
@@ -81,7 +81,6 @@ function openDefenseModal(scene, attackCard) {
     scene.children.bringToTop(overlay);
 }
 
-// Окно выбора 2 карт для вырывания из обычного болевого приёма
 function openSubmissionEscapeModal(scene, cardData, round) {
     const overlay = scene.add.container(0, 0).setDepth(2550);
     const bg = scene.add.graphics().fillStyle(0x000000, 0.88).fillRect(0, 0, 1024, 768);
@@ -96,28 +95,41 @@ function openSubmissionEscapeModal(scene, cardData, round) {
     overlay.add(new Array(bg, blocker, title, sub));
 
     const selectedIndices = new Array();
+    const subVisuals = new Array();
     const spacing = Math.min(115, 760 / Math.max(1, playerHand.length));
+
+    function updateSubCardsFan(hoveredIdx) {
+        subVisuals.forEach((c, i) => {
+            if (!c || !c.active) return;
+            scene.tweens.killTweensOf(c);
+            const isSelected = selectedIndices.indexOf(i) !== -1;
+            const targetY = isSelected ? 315 : (i === hoveredIdx ? 325 : 345);
+            const targetScale = isSelected ? 1.15 : (i === hoveredIdx ? 1.24 : 1);
+            let offsetX = 0;
+            if (hoveredIdx !== -1 && i !== hoveredIdx) offsetX = i < hoveredIdx ? -25 : 25;
+            if (i === hoveredIdx || isSelected) overlay.bringToTop(c);
+            scene.tweens.add({ targets: c, x: c.baseX + offsetX, y: targetY, scaleX: targetScale, scaleY: targetScale, duration: 120, ease: 'Power2' });
+        });
+    }
 
     if (canDiscardTwo) {
         playerHand.forEach((cData, idx) => {
             const baseX = 512 - ((playerHand.length - 1) * spacing) / 2 + (idx * spacing);
             const cardBtn = createCardVisual(scene, baseX, 345, cData, false);
+            cardBtn.baseX = baseX;
             cardBtn.setInteractive({ useHandCursor: true });
 
+            cardBtn.on('pointerover', () => updateSubCardsFan(idx));
+            cardBtn.on('pointerout', () => updateSubCardsFan(-1));
             cardBtn.on('pointerdown', (p) => {
                 if (!p.leftButtonDown()) return;
                 const pos = selectedIndices.indexOf(idx);
-                if (pos !== -1) {
-                    selectedIndices.splice(pos, 1);
-                    cardBtn.y = 345;
-                    cardBtn.setScale(1);
-                } else if (selectedIndices.length < 2) {
-                    selectedIndices.push(idx);
-                    cardBtn.y = 320;
-                    cardBtn.setScale(1.12);
-                }
+                if (pos !== -1) selectedIndices.splice(pos, 1);
+                else if (selectedIndices.length < 2) selectedIndices.push(idx);
+                updateSubCardsFan(idx);
             });
             overlay.add(cardBtn);
+            subVisuals.push(cardBtn);
         });
 
         overlay.add(createButton(scene, 370, 505, 240, 46, 0x2e7d32, 'СБРОСИТЬ 2 ВЫБРАННЫЕ', () => {
@@ -145,4 +157,3 @@ function openSubmissionEscapeModal(scene, cardData, round) {
 
     scene.children.bringToTop(overlay);
 }
-
