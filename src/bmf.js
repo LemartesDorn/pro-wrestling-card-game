@@ -1,8 +1,8 @@
 const BMF_PRESETS = {
-    A: { name: 'Acrobatic BMF (450 Splash)', style: 'A', target: 'body', effect: 'Травмирует Тело (0 HP, 3 повр., травма), Моментум 10/0, Супер-удержание (+10)' },
-    P: { name: 'Power BMF (Burning Hammer)', style: 'P', target: 'body', effect: 'Травмирует Тело (0 HP, 3 повр., травма), Моментум 10/0, Супер-удержание (+10)' },
-    T: { name: 'Technical BMF (Tiger Driver 91)', style: 'T', target: 'head', effect: 'Травмирует Голову (0 HP, 3 повр., травма), Моментум 10/0, Супер-удержание (+10)' },
-    S: { name: 'Submission BMF (Cattle Mutilation)', style: 'S', damage: 5, target: 'arms, legs', isSubmission: true, isBmfSub: true, effect: 'Болевой (5 урона в Руки и Ноги), бонус +10, без крит. реверса' }
+    A: { name: 'Acrobatic BMF (450 Splash)', style: 'A', target: 'body', effect: 'Травмирует Тело (0 HP, 3 повр., травма), Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
+    P: { name: 'Power BMF (Burning Hammer)', style: 'P', target: 'body', effect: 'Травмирует Тело (0 HP, 3 повр., травма), Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
+    T: { name: 'Technical BMF (Tiger Driver 91)', style: 'T', target: 'head', effect: 'Травмирует Голову (0 HP, 3 повр., травма), Моментум 10/0, сброс руки соперника, Супер-удержание (+10)' },
+    S: { name: 'Submission BMF (Cattle Mutilation)', style: 'S', damage: 5, target: 'arms, legs', isSubmission: true, isBmfSub: true, effect: 'Болевой (5 урона в Руки и Ноги), сброс руки соперника, бонус +10, без крит. реверса' }
 };
 
 let turnStyleCounts = { A: 0, T: 0, P: 0, S: 0 };
@@ -16,7 +16,6 @@ function resetTurnStyleCounts() {
 function registerSuccessfulMoveForBmf(cardData) {
     if (!cardData || cardData.cardCategory !== 'Move') return;
 
-    // Тестовая карта: выставляет все 4 счётчика стиля на 4
     if (cardData.setAllStyleCounts4) {
         turnStyleCounts = { A: 4, T: 4, P: 4, S: 4 };
         showNotification(gameScene, 'Счётчики всех стилей установлены на 4/5!');
@@ -50,25 +49,25 @@ function unlockBigMatchFinisher(styleCode) {
 }
 
 function executeBigMatchFinisher(cardData) {
-    // BMF применяется один раз и сразу сгорает из слота
     unlockedBmfData = null;
     if (typeof refreshBmfSlotVisual === 'function') refreshBmfSlotVisual();
 
     sendNetworkData({ type: 'ATTACK_DECLARED', cardData: cardData });
+    // Заставляем соперника сбросить все карты с руки
+    sendNetworkData({ type: 'BMF_DISCARD_HAND' });
+    opponentHandCount = 0;
 
-    // Моментум атакующего -> 10, соперника -> 0
     playerState.momentum = 10;
     opponentState.momentum = 0;
 
     if (cardData.isBmfSub) {
-        addBattleLog(`Проведён болевой BMF «${cardData.name}»! Моментум 10 / 0.`);
+        addBattleLog(`Проведён болевой BMF «${cardData.name}»! Моментум 10 / 0, рука соперника сброшена.`);
         updateAllUI();
         syncGameState();
         startSubmissionSequence(cardData, true, true);
         return;
     }
 
-    // Обычный BMF (A, P, T): мгновенно переводит целевую конечность в травмированное состояние
     pendingAttackCard = null;
     const part = normalizeTargetPart(cardData.target) || 'body';
     opponentState.damageTokens[part] = 3;
@@ -76,7 +75,7 @@ function executeBigMatchFinisher(cardData) {
     opponentState.injuries[part] = true;
 
     canAttemptSuperPin = true;
-    addBattleLog(`Проведён BMF «${cardData.name}»! Конечность (${PART_NAMES_RU[part]}) травмирована (0 HP, 3 повр., Травма). Доступно Супер-удержание (+10)!`);
+    addBattleLog(`Проведён BMF «${cardData.name}»! Конечность (${PART_NAMES_RU[part]}) травмирована, рука соперника сброшена. Доступно Супер-удержание (+10)!`);
 
     updateAllUI();
     syncGameState();
