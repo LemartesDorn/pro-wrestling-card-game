@@ -25,6 +25,9 @@ function create() {
     discardPileData = new Array();
     playerHand = new Array();
     battleLog = new Array();
+    activeEffectZoneItems = new Array();
+    stagedRingHazards = new Array();
+    consecutiveChairHits = 0;
     activeSubmission = null;
     unlockedBmfData = null;
     resetTurnStyleCounts();
@@ -49,6 +52,8 @@ function create() {
 
     const ringZone = createZone(scene, 512, 370, 480, 210, 0x3a3a43, 'РИНГ (ЗОНА ПРИЕМОВ)');
     createZone(scene, 110, 365, 160, 195, 0x2b4c3f, 'ДЕЙСТВУЮЩИЕ\nЭФФЕКТЫ');
+    effectZoneGroup = scene.add.group();
+
     createZone(scene, 845, 305, 105, 130, 0x5c2525, 'КОЛОДА\nПРИЕМОВ');
     createZone(scene, 960, 305, 105, 130, 0x25465c, 'ХАРДКОР\nКОЛОДА');
     
@@ -81,13 +86,9 @@ function create() {
     pinButtonObj = createButton(scene, 910, 592, 180, 34, 0x2b6cb0, 'УДЕРЖАНИЕ (ОБЫЧНОЕ)', () => attemptPinfall('normal'));
     pinButtonObj.setVisible(false);
 
-    createButton(scene, 910, 645, 180, 40, 0x25465c, 'ВЗЯТЬ ХАРДКОР', () => {
+    createButton(scene, 910, 645, 180, 40, 0x25465c, 'ВЗЯТЬ ХАРДКОР (-2 КАРТЫ)', () => {
         if (!isMyTurn || pendingAttackCard || activeSubmission || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя взять карту!');
-        const pool = (gameDatabase.hardcore && gameDatabase.hardcore.length > 0) ? gameDatabase.hardcore : new Array({ name: 'Steel Chair', damage: 5, target: 'head' });
-        const hCard = pool[Math.floor(Math.random() * pool.length)];
-        playerHand.push({ ...hCard, cardCategory: 'Hardcore', color: 0xe63946, uid: Math.random() });
-        renderPlayerHand(); syncGameState();
-        addBattleLog('Ты взял карту из Хардкор-колоды'); showNotification(scene, 'Взята карта из Хардкора!');
+        drawHardcoreCardWithCost();
     });
 
     createButton(scene, 910, 705, 180, 46, 0x2e7d32, 'ЗАВЕРШИТЬ ХОД', () => {
@@ -113,13 +114,42 @@ function create() {
         if (!isMyTurn || pendingAttackCard || activeSubmission) return;
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
+
+            // 1. Если выкладываем Оружие или Hazard с руки -> уходит в Зону эффектов без боя
+            if (!obj.isEffectZoneItem && playedData.cardCategory === 'Hardcore' && (playedData.hcType === 'Weapon' || playedData.hcType === 'Hazard')) {
+                playerHand.splice(obj.handIndex, 1);
+                renderPlayerHand(); syncGameState();
+                playCardShowcaseAnimation(scene, playedData, () => deployCardToEffectZone(playedData, true));
+                return;
+            }
+
+            // 2. Если перетягиваем активный Hazard из Зоны эффектов на ринг -> добавляем в "башню" для следующего приёма
+            if (obj.isEffectZoneItem && playedData.hcType === 'Hazard') {
+                stageHazardOntoRing(playedData.uid, true);
+                addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
+                return;
+            }
+
+            // 3. Если атакуем Оружием из Зоны эффектов
+            if (obj.isEffectZoneItem && playedData.hcType === 'Weapon') {
+                renderEffectZone();
+                const launchWeaponAttack = (chosenTarget) => {
+                    const attackPayload = { ...playedData, target: chosenTarget };
+                    playCardShowcaseAnimation(scene, attackPayload, () => addCardToRing(createCardVisual(scene, 512, 370, attackPayload, false)));
+                    initiateAttack(attackPayload);
+                };
+                if (playedData.target === 'any') openTargetSelectModal(scene, playedData, launchWeaponAttack);
+                else launchWeaponAttack(playedData.target);
+                return;
+            }
+
+            // 4. Обычные приёмы, грязные приёмы, финишёры и BMF
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setVisible(false); }
             else if (obj.isBmfSlot) { obj.destroy(); }
             else if (obj.handIndex !== undefined) { playerHand.splice(obj.handIndex, 1); renderPlayerHand(); }
 
             playCardShowcaseAnimation(scene, playedData, () => {
                 addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
-                // Обычный (не болевой) BMF уходит с ринга сразу; болевой BMF убирает submissions.js в конце захвата
                 if (playedData.cardCategory === 'BigMatchFinisher' && !playedData.isBmfSub) {
                     setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 900);
                 }
@@ -128,16 +158,19 @@ function create() {
         } else {
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setScale(1); }
             else if (obj.isBmfSlot) { obj.x = 215; obj.y = 690; obj.setScale(1); }
+            else if (obj.isEffectZoneItem) renderEffectZone();
             else renderPlayerHand();
         }
     });
 }
 
 function finishMyTurn() {
-    clearRingToDiscard(); resetTurnStyleCounts();
+    resolveStagedHazardsAfterAttack(false, true);
+    clearRingToDiscard(); resetTurnStyleCounts(); consecutiveChairHits = 0;
     isMyTurn = false; canAttemptPin = false;
     pinAttemptedThisTurn = false; canAttemptFinisherPin = false; canAttemptSuperPin = false;
     updateAllUI(); addBattleLog('Ты завершил ход');
     showNotification(gameScene, 'Ход передан сопернику');
     sendNetworkData({ type: 'END_TURN' });
 }
+
