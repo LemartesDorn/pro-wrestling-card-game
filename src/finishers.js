@@ -17,13 +17,13 @@ function handleFinisherAttack(cardData) {
     const isSuccess = (rollObj.raw !== 20) && (rollObj.total <= oppFatigue);
 
     showDiceRollAnimation(gameScene, {
-        label: `ПРОВЕРКА ФИНИШЁРА (Нужно <= ${oppFatigue})`,
-        raw: rollObj.raw,
-        penalty: rollObj.penalty,
-        total: rollObj.total,
-        isSuccess: isSuccess,
-        isCritFail: rollObj.raw === 20
+        label: 'ПРОВЕРКА ФИНИШЁРА',
+        raw: rollObj.raw, penalty: rollObj.penalty, total: rollObj.total,
+        targetBase: oppFatigue, targetBonus: 0,
+        isSuccess: isSuccess, isCritFail: rollObj.raw === 20
     }, true);
+
+    const waitMs = rollObj.penalty > 0 ? 1650 : 1200;
 
     setTimeout(() => {
         if (isSuccess) {
@@ -61,5 +61,5 @@ function handleFinisherAttack(cardData) {
                 finishMyTurn();
             }, 900);
         }
-    }, 1100);
+    }, waitMs);
 }
