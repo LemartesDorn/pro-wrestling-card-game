@@ -45,20 +45,23 @@ function attemptPinfall(pinType = 'normal') {
     const oppFat = getFatigue(opponentState);
     const bonusVal = pinType === 'super' ? 10 : (pinType === 'enhanced' ? 5 : 0);
     const threshold = oppFat + bonusVal;
-    const isSuccess = (r.raw !== 20) && (r.total <= threshold);
+
+    // У Супер-удержания (после BMF) критического реверса на 20 нет
+    const isCritFail = (pinType !== 'super') && (r.raw === 20);
+    const isSuccess = (!isCritFail) && (r.total <= threshold);
 
     const labelTitle = pinType === 'super' ? 'СУПЕР-УДЕРЖАНИЕ' : (pinType === 'enhanced' ? 'УСИЛЕННОЕ УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ');
 
     showDiceRollAnimation(gameScene, {
         label: `${labelTitle} (<= ${threshold})`,
-        raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: isSuccess, isCritFail: r.raw === 20
+        raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: isSuccess, isCritFail: isCritFail
     }, true);
 
     setTimeout(() => {
         const bonusNote = bonusVal > 0 ? ` + ${bonusVal}` : '';
         addBattleLog(`${labelTitle} (d20): ${r.total} (Порог: ${oppFat}${bonusNote})`);
 
-        if (r.raw === 20) {
+        if (isCritFail) {
             showNotification(gameScene, 'РЕВЕРС (20)! Сброс руки, моментума и хода!');
             playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
             renderPlayerHand(); updateDiscardText(); finishMyTurn();
