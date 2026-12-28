@@ -131,6 +131,8 @@ function handleIncomingMessage(rawMessage, statusMsg) {
     } else if (data.type === 'KO_NO_DQ_PENALTY' || data.type === 'SUBMISSION_NO_WIN_PENALTY') {
         playerHand.forEach(c => discardPileData.push(c)); playerHand = new Array(); playerState.momentum = 0;
         renderPlayerHand(); updateDiscardText(); syncGameState();
+    } else if (data.type === 'DICE_ANIMATION') {
+        showDiceRollAnimation(gameScene, data.rollData, false);        
     } else if (data.type === 'MATCH_OVER') {
         showMatchOverModal(gameScene, 'МАТЧ ОКОНЧЕН', data.reason);
     }
