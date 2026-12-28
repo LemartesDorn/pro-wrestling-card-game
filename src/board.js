@@ -125,6 +125,21 @@ function arrangeRingCards() {
     });
 }
 
+function removeStagedHazardsFromRing() {
+    if (!gameScene) return;
+    ringCards = ringCards.filter((card) => {
+        if (card.cardData && card.cardData.hcType === 'Hazard') {
+            gameScene.tweens.add({
+                targets: card, x: 110, y: 365, scaleX: 0.4, scaleY: 0.4, alpha: 0, duration: 220,
+                onComplete: () => card.destroy()
+            });
+            return false;
+        }
+        return true;
+    });
+    arrangeRingCards();
+}
+
 function removeFinishersFromRing() {
     if (!gameScene) return;
     ringCards = ringCards.filter((card) => {
