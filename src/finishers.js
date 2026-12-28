@@ -16,39 +16,50 @@ function handleFinisherAttack(cardData) {
     const penStr = rollObj.penalty > 0 ? ` (${rollObj.raw} + ${rollObj.penalty} травм)` : '';
     const isSuccess = (rollObj.raw !== 20) && (rollObj.total <= oppFatigue);
 
-    if (isSuccess) {
-        const msg = `ФИНИШЁР ПРОШЁЛ! d20: ${rollObj.total}${penStr} <= Усталости (${oppFatigue})`;
-        showNotification(gameScene, msg);
-        addBattleLog(msg);
-        resolveAttackOnAttackerSide(cardData, false);
-    } else {
-        pendingAttackCard = null;
-        const lostMomentum = playerState.momentum;
-        playerState.momentum = 0;
+    showDiceRollAnimation(gameScene, {
+        label: `ПРОВЕРКА ФИНИШЁРА (Нужно <= ${oppFatigue})`,
+        raw: rollObj.raw,
+        penalty: rollObj.penalty,
+        total: rollObj.total,
+        isSuccess: isSuccess,
+        isCritFail: rollObj.raw === 20
+    }, true);
 
-        if (rollObj.raw === 20) {
-            opponentState.momentum = 10;
-            const msg = `КРИТИЧЕСКИЙ РЕВЕРС (20)! Сброс руки, моментум соперника 10/10, ход передан!`;
+    setTimeout(() => {
+        if (isSuccess) {
+            const msg = `ФИНИШЁР ПРОШЁЛ! d20: ${rollObj.total}${penStr} <= Усталости (${oppFatigue})`;
             showNotification(gameScene, msg);
             addBattleLog(msg);
+            resolveAttackOnAttackerSide(cardData, false);
         } else {
-            opponentState.momentum = Math.min(10, opponentState.momentum + lostMomentum);
-            const msg = `РЕВЕРС! d20: ${rollObj.total}${penStr} > ${oppFatigue}. Сброс руки, +${lostMomentum} моментума сопернику!`;
-            showNotification(gameScene, msg);
-            addBattleLog(msg);
+            pendingAttackCard = null;
+            const lostMomentum = playerState.momentum;
+            playerState.momentum = 0;
+
+            if (rollObj.raw === 20) {
+                opponentState.momentum = 10;
+                const msg = `КРИТИЧЕСКИЙ РЕВЕРС (20)! Сброс руки, моментум соперника 10/10, ход передан!`;
+                showNotification(gameScene, msg);
+                addBattleLog(msg);
+            } else {
+                opponentState.momentum = Math.min(10, opponentState.momentum + lostMomentum);
+                const msg = `РЕВЕРС! d20: ${rollObj.total}${penStr} > ${oppFatigue}. Сброс руки, +${lostMomentum} моментума сопернику!`;
+                showNotification(gameScene, msg);
+                addBattleLog(msg);
+            }
+
+            playerHand.forEach(c => discardPileData.push(c));
+            playerHand = new Array();
+            renderPlayerHand();
+            updateDiscardText();
+            updateAllUI();
+            syncGameState();
+
+            setTimeout(() => {
+                removeFinishersFromRing();
+                sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' });
+                finishMyTurn();
+            }, 900);
         }
-
-        playerHand.forEach(c => discardPileData.push(c));
-        playerHand = new Array();
-        renderPlayerHand();
-        updateDiscardText();
-        updateAllUI();
-        syncGameState();
-
-        setTimeout(() => {
-            removeFinishersFromRing();
-            sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' });
-            finishMyTurn();
-        }, 1500);
-    }
+    }, 1100);
 }
