@@ -103,13 +103,12 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
         if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - 1);
     }
 
-    // Успешный регулярный приём идёт в зачёт разблокировки BMF (5 за ход)
     if (cardData.cardCategory === 'Move') {
         registerSuccessfulMoveForBmf(cardData);
     }
 
+    // Если это болевой приём (или финишёр-болевой) — не убираем финишёр сразу, его уберёт submissions.js после финала раундов
     if (isSubmissionCard(cardData)) {
-        if (isFinisher) setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
         updateAllUI(); syncGameState();
         return startSubmissionSequence(cardData, isFinisher, false);
     }
