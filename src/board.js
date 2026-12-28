@@ -6,6 +6,7 @@ let playerFinisherCardObj = null;
 let playerBmfCardObj = null;
 let playerHandVisuals = new Array();
 let effectZoneGroup = null;
+let effectZoneVisuals = new Array();
 
 let myCharacterCardObj = null;
 let opponentCharacterCardObj = null;
@@ -35,21 +36,56 @@ function refreshBmfSlotVisual() {
 function renderEffectZone() {
     if (!gameScene || !effectZoneGroup) return;
     effectZoneGroup.clear(true, true);
+    effectZoneVisuals = new Array();
 
     const count = activeEffectZoneItems.length;
     if (count === 0) return;
 
-    const stepY = Math.min(34, 130 / Math.max(1, count));
+    const stepY = Math.min(36, 115 / Math.max(1, count));
     const startY = 365 - ((count - 1) * stepY) / 2;
 
     activeEffectZoneItems.forEach((item, idx) => {
         const canDrag = (item.hcType === 'Weapon') || (item.hcType === 'Hazard' && item.hazardMode === 'active');
-        const cObj = createCardVisual(gameScene, 110, startY + idx * stepY, item, canDrag);
+        const baseY = startY + idx * stepY;
+        const cObj = createCardVisual(gameScene, 110, baseY, item, canDrag);
         cObj.setScale(0.75);
         cObj.isEffectZoneItem = true;
         cObj.baseX = 110;
-        cObj.baseY = startY + idx * stepY;
+        cObj.baseY = baseY;
+
+        cObj.on('pointerover', () => {
+            if (!cObj.input || cObj.input.dragState === 0) highlightEffectCard(idx);
+        });
+        cObj.on('pointerout', () => {
+            if (!cObj.input || cObj.input.dragState === 0) resetEffectCardsLayout();
+        });
+
         effectZoneGroup.add(cObj);
+        effectZoneVisuals.push(cObj);
+    });
+}
+
+function highlightEffectCard(hoveredIdx) {
+    if (!gameScene) return;
+    effectZoneVisuals.forEach((card, idx) => {
+        if (!card || !card.active || (card.input && card.input.dragState > 0)) return;
+        gameScene.tweens.killTweensOf(card);
+        if (idx === hoveredIdx) {
+            gameScene.children.bringToTop(card);
+            gameScene.tweens.add({ targets: card, x: card.baseX + 32, y: card.baseY, scaleX: 1.02, scaleY: 1.02, duration: 120, ease: 'Power2' });
+        } else {
+            const offsetY = idx < hoveredIdx ? -28 : 28;
+            gameScene.tweens.add({ targets: card, x: card.baseX, y: card.baseY + offsetY, scaleX: 0.75, scaleY: 0.75, duration: 120, ease: 'Power2' });
+        }
+    });
+}
+
+function resetEffectCardsLayout() {
+    if (!gameScene) return;
+    effectZoneVisuals.forEach((card) => {
+        if (!card || !card.active || (card.input && card.input.dragState > 0)) return;
+        gameScene.tweens.killTweensOf(card);
+        gameScene.tweens.add({ targets: card, x: card.baseX, y: card.baseY, scaleX: 0.75, scaleY: 0.75, duration: 120, ease: 'Power2' });
     });
 }
 
@@ -162,7 +198,6 @@ function clearRingToDiscard() {
     if (!gameScene || ringCards.length === 0) return;
     ringCards.forEach((card) => {
         const d = card.cardData || {};
-        // В сброс НЕ дублируем финишёры и визуальные копии оружия/конструкций (оригиналы которых лежат в Зоне эффектов)
         const skipDiscardPush = (d.cardCategory === 'Finisher') || (d.cardCategory === 'BigMatchFinisher') || (d.hcType === 'Weapon') || (d.hcType === 'Hazard');
         if (!skipDiscardPush) discardPileData.push(d);
 
