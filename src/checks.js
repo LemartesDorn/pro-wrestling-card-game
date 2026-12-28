@@ -3,7 +3,12 @@ function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
         const r = rollD20WithPenalty(playerState);
         const isKo = r.total <= 10;
         const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
-        showDiceRollAnimation(gameScene, { label: 'БРОСОК НА НОКАУТ (<= 10)', raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: isKo, isCritFail: false }, true);
+        showDiceRollAnimation(gameScene, {
+            label: 'БРОСОК НА НОКАУТ', raw: r.raw, penalty: r.penalty, total: r.total,
+            targetBase: 10, targetBonus: 0, isSuccess: isKo, isCritFail: false
+        }, true);
+
+        const waitMs = r.penalty > 0 ? 1650 : 1200;
         setTimeout(() => {
             const msg = `БРОСОК НА НОКАУТ (d20): ${r.total}${penStr}! ${isKo ? 'НОКАУТ!' : 'Соперник устоял!'}`;
             showNotification(gameScene, msg); addBattleLog(msg);
@@ -12,35 +17,31 @@ function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
                 opponentState.momentum = 0; drawMovesToFive();
                 sendNetworkData({ type: 'KO_NO_DQ_PENALTY' }); syncGameState();
             }
-        }, 1150);
+        }, waitMs);
     }
     if (category === 'Hardcore') {
         const r = rollD20WithPenalty(playerState);
         const isDq = r.total >= 11;
         const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
-        showDiceRollAnimation(gameScene, { label: 'DQ-БРОСОК (Нужно <= 10)', raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: !isDq, isCritFail: false }, true);
+        showDiceRollAnimation(gameScene, {
+            label: 'ПРОВЕРКА ДИСКВАЛИФИКАЦИИ', raw: r.raw, penalty: r.penalty, total: r.total,
+            targetBase: 10, targetBonus: 0, isSuccess: !isDq, isCritFail: false
+        }, true);
+
+        const waitMs = r.penalty > 0 ? 1650 : 1200;
         setTimeout(() => {
             const msg = `DQ-БРОСОК (d20): ${r.total}${penStr}! ${isDq ? 'ДИСКВАЛИФИКАЦИЯ!' : 'Рефери не заметил!'}`;
             showNotification(gameScene, msg); addBattleLog(msg);
             if (isDq) endMatch('ДИСКВАЛИФИКАЦИЯ!', 'Рефери дисквалифицировал тебя!');
-        }, 1150);
+        }, waitMs);
     }
 }
 
-// pinType: 'normal' (0), 'enhanced' (+5 после финишёра), 'super' (+10 после BMF)
 function attemptPinfall(pinType = 'normal') {
     if (!isMyTurn) return;
-    if (pinType === 'super') {
-        if (!canAttemptSuperPin) return;
-        canAttemptSuperPin = false;
-    } else if (pinType === 'enhanced') {
-        if (!canAttemptFinisherPin) return;
-        canAttemptFinisherPin = false;
-    } else {
-        if (!canAttemptPin || pinAttemptedThisTurn) return;
-        canAttemptPin = false;
-        pinAttemptedThisTurn = true;
-    }
+    if (pinType === 'super') { if (!canAttemptSuperPin) return; canAttemptSuperPin = false; }
+    else if (pinType === 'enhanced') { if (!canAttemptFinisherPin) return; canAttemptFinisherPin = false; }
+    else { if (!canAttemptPin || pinAttemptedThisTurn) return; canAttemptPin = false; pinAttemptedThisTurn = true; }
     updatePinButtons();
 
     const r = rollD20WithPenalty(playerState);
@@ -50,14 +51,14 @@ function attemptPinfall(pinType = 'normal') {
 
     const isCritFail = (pinType !== 'super') && (r.raw === 20);
     const isSuccess = (!isCritFail) && (r.total <= threshold);
-
     const labelTitle = pinType === 'super' ? 'СУПЕР-УДЕРЖАНИЕ' : (pinType === 'enhanced' ? 'УСИЛЕННОЕ УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ');
 
     showDiceRollAnimation(gameScene, {
-        label: `${labelTitle} (<= ${threshold})`,
-        raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: isSuccess, isCritFail: isCritFail
+        label: labelTitle, raw: r.raw, penalty: r.penalty, total: r.total,
+        targetBase: oppFat, targetBonus: bonusVal, isSuccess: isSuccess, isCritFail: isCritFail
     }, true);
 
+    const waitMs = r.penalty > 0 ? 1650 : 1200;
     setTimeout(() => {
         const penStr = r.penalty > 0 ? ` (${r.raw} + ${r.penalty} травм)` : '';
         const bonusNote = bonusVal > 0 ? ` + ${bonusVal}` : '';
@@ -69,7 +70,7 @@ function attemptPinfall(pinType = 'normal') {
             renderPlayerHand(); updateDiscardText(); finishMyTurn();
         } else if (isSuccess) endMatch('ПОБЕДА УДЕРЖАНИЕМ!', `1... 2... 3! (${r.total} <= ${threshold})`);
         else showNotification(gameScene, 'ВЫРВАЛСЯ! Матч продолжается.');
-    }, 1150);
+    }, waitMs);
 }
 
 function endMatch(title, reason) {
