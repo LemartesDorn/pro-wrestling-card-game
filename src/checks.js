@@ -25,26 +25,38 @@ function checkPostHitRolls(targets, had3HeadDmgTokens, category) {
     }
 }
 
-function attemptPinfall(isPostFinisher = false) {
+// pinType: 'normal' (0), 'enhanced' (+5 после финишёра), 'super' (+10 после BMF)
+function attemptPinfall(pinType = 'normal') {
     if (!isMyTurn) return;
-    if (isPostFinisher) { if (!canAttemptFinisherPin) return; canAttemptFinisherPin = false; }
-    else { if (!canAttemptPin || pinAttemptedThisTurn) return; canAttemptPin = false; pinAttemptedThisTurn = true; }
+    if (pinType === 'super') {
+        if (!canAttemptSuperPin) return;
+        canAttemptSuperPin = false;
+    } else if (pinType === 'enhanced') {
+        if (!canAttemptFinisherPin) return;
+        canAttemptFinisherPin = false;
+    } else {
+        if (!canAttemptPin || pinAttemptedThisTurn) return;
+        canAttemptPin = false;
+        pinAttemptedThisTurn = true;
+    }
     updatePinButtons();
 
     const r = rollD20WithPenalty(playerState);
     const oppFat = getFatigue(opponentState);
-    const threshold = isPostFinisher ? (oppFat + 5) : oppFat;
+    const bonusVal = pinType === 'super' ? 10 : (pinType === 'enhanced' ? 5 : 0);
+    const threshold = oppFat + bonusVal;
     const isSuccess = (r.raw !== 20) && (r.total <= threshold);
 
+    const labelTitle = pinType === 'super' ? 'СУПЕР-УДЕРЖАНИЕ' : (pinType === 'enhanced' ? 'УСИЛЕННОЕ УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ');
+
     showDiceRollAnimation(gameScene, {
-        label: `${isPostFinisher ? 'ПОСТ-ФИНИШЁР УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ'} (<= ${threshold})`,
+        label: `${labelTitle} (<= ${threshold})`,
         raw: r.raw, penalty: r.penalty, total: r.total, isSuccess: isSuccess, isCritFail: r.raw === 20
     }, true);
 
     setTimeout(() => {
-        const bonusNote = isPostFinisher ? ' + 5 финишёр' : '';
-        const msg = `${isPostFinisher ? 'ПОСТ-ФИНИШЁР УДЕРЖАНИЕ' : 'УДЕРЖАНИЕ'} (d20): ${r.total} (Порог: ${oppFat}${bonusNote})`;
-        addBattleLog(msg);
+        const bonusNote = bonusVal > 0 ? ` + ${bonusVal}` : '';
+        addBattleLog(`${labelTitle} (d20): ${r.total} (Порог: ${oppFat}${bonusNote})`);
 
         if (r.raw === 20) {
             showNotification(gameScene, 'РЕВЕРС (20)! Сброс руки, моментума и хода!');
