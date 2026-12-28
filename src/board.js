@@ -3,6 +3,7 @@ let opponentHandGroup = null;
 let opponentCountText = null;
 let playerHandGroup = null;
 let playerFinisherCardObj = null;
+let playerBmfCardObj = null;
 let playerHandVisuals = new Array();
 
 let myCharacterCardObj = null;
@@ -21,6 +22,18 @@ function refreshCharacterCards() {
     myCharacterCardObj = createCardVisual(gameScene, 110, 560, { ...myCharacterData, ownerLabel: 'ТЫ', cardCategory: 'Character', color: 0x1b4965 }, false);
 }
 
+function refreshBmfSlotVisual() {
+    if (!gameScene) return;
+    if (playerBmfCardObj) {
+        playerBmfCardObj.destroy();
+        playerBmfCardObj = null;
+    }
+    if (unlockedBmfData) {
+        playerBmfCardObj = createCardVisual(gameScene, 215, 690, unlockedBmfData, true);
+        playerBmfCardObj.isBmfSlot = true;
+    }
+}
+
 function animateCardToDiscard(scene, cardData, startX, startY) {
     if (!scene || !cardData) return;
     const flyingCard = createCardVisual(scene, startX, startY, cardData, false);
@@ -29,13 +42,8 @@ function animateCardToDiscard(scene, cardData, startX, startY) {
 
     scene.tweens.add({
         targets: flyingCard,
-        x: 902,
-        y: 460,
-        scaleX: 0.35,
-        scaleY: 0.35,
-        alpha: 0,
-        duration: 380,
-        ease: 'Power2',
+        x: 902, y: 460, scaleX: 0.35, scaleY: 0.35, alpha: 0,
+        duration: 380, ease: 'Power2',
         onComplete: () => flyingCard.destroy()
     });
 }
@@ -117,10 +125,15 @@ function arrangeRingCards() {
 function removeFinishersFromRing() {
     if (!gameScene) return;
     ringCards = ringCards.filter((card) => {
-        if (card.cardData && card.cardData.cardCategory === 'Finisher') {
+        const cat = card.cardData && card.cardData.cardCategory;
+        if (cat === 'Finisher' || cat === 'BigMatchFinisher') {
+            const destX = cat === 'BigMatchFinisher' ? 215 : 110;
             gameScene.tweens.add({
-                targets: card, x: 110, y: 690, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 200,
-                onComplete: () => { card.destroy(); if (playerFinisherCardObj) playerFinisherCardObj.setVisible(true); }
+                targets: card, x: destX, y: 690, scaleX: 0.3, scaleY: 0.3, alpha: 0, duration: 200,
+                onComplete: () => {
+                    card.destroy();
+                    if (cat === 'Finisher' && playerFinisherCardObj) playerFinisherCardObj.setVisible(true);
+                }
             });
             return false;
         }
@@ -133,7 +146,8 @@ function removeFinishersFromRing() {
 function clearRingToDiscard() {
     if (!gameScene || ringCards.length === 0) return;
     ringCards.forEach((card) => {
-        if (card.cardData && card.cardData.cardCategory !== 'Finisher') discardPileData.push(card.cardData);
+        const cat = card.cardData && card.cardData.cardCategory;
+        if (cat !== 'Finisher' && cat !== 'BigMatchFinisher') discardPileData.push(card.cardData);
         gameScene.tweens.add({ targets: card, x: 902, y: 460, scaleX: 0.4, scaleY: 0.4, alpha: 0, duration: 250, onComplete: () => card.destroy() });
     });
     ringCards = new Array();
