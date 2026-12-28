@@ -119,7 +119,7 @@ function create() {
 
             playCardShowcaseAnimation(scene, playedData, () => {
                 addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
-                if (playedData.cardCategory === 'BigMatchFinisher' && !playedData.isBmfSub) {
+                if (playedData.cardCategory === 'BigMatchFinisher') {
                     setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 900);
                 }
             });
