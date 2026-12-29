@@ -7,6 +7,7 @@ let pinAttemptedThisTurn = false;
 let pendingAttackCard = null;
 let noDisqualification = false;
 let battleLog = new Array();
+let suplexChainCount = 0;
 
 function createInitialWrestlerState() {
     return {
@@ -49,15 +50,22 @@ function normalizeTargetPart(raw) {
     return null;
 }
 
-// Единая функция нанесения урона с переносом избыточного урона через пороги жетонов
+function isSuplexCard(cardData) {
+    if (!cardData || cardData.cardCategory !== 'Move') return false;
+    if (cardData.isSuplex === true) return true;
+    const nameLow = String(cardData.name || '').toLowerCase();
+    return nameLow.includes('suplex') || nameLow.includes('суплекс');
+}
+
+function resetSuplexChain() {
+    suplexChainCount = 0;
+}
+
 function applyDamageToPart(targetState, part, baseDamage, note = '') {
     const totalIncoming = baseDamage + (targetState.damageTokens[part] || 0);
     addBattleLog(`Урон ${totalIncoming}${note} в ${PART_NAMES_RU[part]} соперника`);
 
-    if (targetState.injuries[part]) {
-        targetState.parts[part] = 0;
-        return;
-    }
+    if (targetState.injuries[part]) { targetState.parts[part] = 0; return; }
 
     let remaining = totalIncoming;
     while (remaining > 0 && !targetState.injuries[part]) {
@@ -85,7 +93,9 @@ function drawMovesToFive(isInitial = false) {
     const fallbackMoves = new Array(
         { name: 'Hurricanrana', style: 'A', damage: 3, target: 'head' },
         { name: 'Moonsault', style: 'A', damage: 4, target: 'body' },
-        { name: 'Arm Bar', style: 'T', damage: 3, target: 'arms' },
+        { name: 'Snap Suplex', style: 'T', damage: 2, target: 'body', isSuplex: true },
+        { name: 'Vertical Suplex', style: 'T', damage: 3, target: 'body', isSuplex: true },
+        { name: 'German Suplex', style: 'T', damage: 3, target: 'head', isSuplex: true },
         { name: 'Hype Taunt (+8 MOM)', style: 'T', damage: 0, target: 'body', bonusMomentum: 8, effect: 'Даёт +8 к моментуму' },
         { name: 'BMF Boost (Счётчики = 4)', damage: 0, target: 'body', setAllStyleCounts4: true, effect: 'Ставит счётчики всех стилей за ход на 4/5' },
         { name: 'Powerbomb', style: 'P', damage: 5, target: 'body' },
@@ -102,107 +112,3 @@ function drawMovesToFive(isInitial = false) {
     }
     if (!isInitial) { renderPlayerHand(); syncGameState(); }
 }
-
-function initiateAttack(cardData) {
-    const isSub = isSubmissionCard(cardData);
-    const styleBonus = getStyleDamageBonus(myCharacterData, cardData);
-    const passiveHaz = isSub ? 0 : getPassiveHazardBonus();
-    const activeHaz = isSub ? { dmgBonus: 0, count: 0 } : getStagedActiveHazardsBonus();
-
-    const enrichedCard = {
-        ...cardData,
-        effectiveBaseDamage: (Number(cardData.damage) || 0) + styleBonus + passiveHaz + activeHaz.dmgBonus,
-        usedHazardCount: activeHaz.count,
-        hazardDmgBonus: passiveHaz + activeHaz.dmgBonus
-    };
-
-    pendingAttackCard = enrichedCard;
-    addBattleLog(`Ты проводишь приём «${cardData.name}»`);
-    if (cardData.cardCategory === 'BigMatchFinisher') return executeBigMatchFinisher(enrichedCard);
-    if (cardData.cardCategory === 'Finisher') return handleFinisherAttack(enrichedCard);
-
-    showNotification(gameScene, 'Ожидание реакции соперника...');
-    sendNetworkData({ type: 'ATTACK_DECLARED', cardData: enrichedCard });
-}
-
-function resolveAttackOnAttackerSide(cardData, wasBlocked) {
-    const isFinisher = cardData.cardCategory === 'Finisher';
-    const isWeaponHit = cardData.hcType === 'Weapon';
-    const hazardCount = Number(cardData.usedHazardCount) || 0;
-
-    if (wasBlocked) {
-        pendingAttackCard = null; consecutiveChairHits = 0;
-        resolveStagedHazardsAfterAttack(false, true);
-        showNotification(gameScene, 'Соперник заблокировал приём!');
-        addBattleLog(`Соперник заблокировал приём «${cardData.name}» сбросом карты`);
-        return syncGameState();
-    }
-
-    if (isWeaponHit && cardData.uid) {
-        const wIdx = activeEffectZoneItems.findIndex(x => x.uid === cardData.uid);
-        if (wIdx !== -1) {
-            activeEffectZoneItems[wIdx].currentUses -= 1;
-            if (activeEffectZoneItems[wIdx].currentUses <= 0) {
-                const brokenW = activeEffectZoneItems.splice(wIdx, 1)[0];
-                discardPileData.push(brokenW);
-                addBattleLog(`Оружие «${brokenW.name}» сломалось и ушло в сброс!`);
-            }
-            if (typeof renderEffectZone === 'function') renderEffectZone();
-            sendNetworkData({ type: 'CONSUME_WEAPON_USE', uid: cardData.uid });
-        }
-    }
-
-    resolveStagedHazardsAfterAttack(true, true);
-
-    if (isFinisher) { playerState.momentum = 0; opponentState.momentum = 0; }
-    else {
-        const extraMom = (Number(cardData.bonusMomentum) || 0) + hazardCount;
-        playerState.momentum = Math.min(10, playerState.momentum + 1 + extraMom);
-        if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - (1 + hazardCount));
-    }
-
-    if (cardData.cardCategory === 'Move') registerSuccessfulMoveForBmf(cardData);
-
-    if (isSubmissionCard(cardData)) {
-        updateAllUI(); syncGameState();
-        return startSubmissionSequence(cardData, isFinisher, false);
-    }
-
-    pendingAttackCard = null;
-    const rawTargets = Array.isArray(cardData.target) ? cardData.target : String(cardData.target || '').split(new RegExp('[,/]+'));
-    const targets = rawTargets.map(normalizeTargetPart).filter(Boolean);
-    const had3HeadDmgTokens = opponentState.damageTokens.head >= 3;
-    const baseDmg = cardData.effectiveBaseDamage !== undefined ? Number(cardData.effectiveBaseDamage) : (Number(cardData.damage) || 0);
-    const hazNote = cardData.hazardDmgBonus > 0 ? ` (вкл. +${cardData.hazardDmgBonus} от Hazard)` : '';
-
-    targets.forEach(part => applyDamageToPart(opponentState, part, baseDmg, hazNote));
-
-    let forceChairKoRoll = false;
-    if (cardData.specialEffect === 'chair_ko') {
-        consecutiveChairHits += 1;
-        if (consecutiveChairHits >= 3) { forceChairKoRoll = true; consecutiveChairHits = 0; }
-    } else consecutiveChairHits = 0;
-
-    if (cardData.specialEffect === 'bleed_1') {
-        opponentState.bleeding = Math.min(3, (Number(opponentState.bleeding) || 0) + 1);
-        addBattleLog(`У соперника открылось кровотечение (${opponentState.bleeding}/3)!`);
-    } else if (cardData.specialEffect === 'discard_hand') {
-        opponentHandCount = 0; sendNetworkData({ type: 'BMF_DISCARD_HAND' });
-        addBattleLog('Грязный приём! Соперник сбрасывает всю руку!');
-    } else if (cardData.specialEffect === 'lose_mom_2') {
-        opponentState.momentum = Math.max(0, opponentState.momentum - 2);
-        addBattleLog('Грязный приём! Соперник теряет ещё 2 моментума!');
-    }
-
-    if (isFinisher) {
-        canAttemptFinisherPin = true;
-        setTimeout(() => { removeFinishersFromRing(); sendNetworkData({ type: 'REMOVE_FINISHERS_FROM_RING' }); }, 1500);
-    } else if ((cardData.cardCategory === 'Move' || cardData.cardCategory === 'Hardcore') && !pinAttemptedThisTurn) {
-        canAttemptPin = true;
-    }
-
-    const triggerDq = (cardData.cardCategory === 'Hardcore') || (hazardCount > 0);
-    updateAllUI(); syncGameState();
-    checkPostHitRolls(targets, had3HeadDmgTokens, triggerDq, forceChairKoRoll);
-}
-
