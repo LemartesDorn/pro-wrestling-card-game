@@ -18,11 +18,13 @@ function drawHardcoreCardWithCost() {
         return showNotification(gameScene, 'Нужно минимум 2 карты в руке для сброса!');
     }
     openHardcoreDrawDiscardModal(gameScene, () => {
+        if (typeof resetSuplexChain === 'function') resetSuplexChain();
         const pool = (gameDatabase.hardcore && gameDatabase.hardcore.length > 0 && gameDatabase.hardcore[0].hcType)
             ? gameDatabase.hardcore : HARDCORE_FALLBACK_POOL;
         const rnd = pool[Math.floor(Math.random() * pool.length)];
         playerHand.push({ ...rnd, cardCategory: 'Hardcore', color: 0xe63946, uid: Math.random() });
         renderPlayerHand();
+        updateAllUI();
         syncGameState();
         addBattleLog(`Ты сбросил 2 карты и взял из Хардкора: «${rnd.name}»`);
         showNotification(gameScene, `Получена карта: ${rnd.name}!`);
@@ -62,6 +64,13 @@ function stageHazardOntoRing(itemUid, sync = true) {
     if (idx === -1) return;
     const item = activeEffectZoneItems.splice(idx, 1)[0];
     stagedRingHazards.push(item);
+
+    if (sync && typeof resetSuplexChain === 'function') {
+        resetSuplexChain();
+        renderPlayerHand();
+        updateAllUI();
+    }
+
     if (typeof renderEffectZone === 'function') renderEffectZone();
     if (sync) {
         sendNetworkData({ type: 'STAGE_HAZARD', itemUid: itemUid });
