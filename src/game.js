@@ -31,6 +31,7 @@ function create() {
     activeSubmission = null;
     unlockedBmfData = null;
     resetTurnStyleCounts();
+    resetSuplexChain();
     canAttemptPin = false;
     pinAttemptedThisTurn = false;
     canAttemptFinisherPin = false;
@@ -68,7 +69,7 @@ function create() {
 
     refreshCharacterCards();
     initStatusPanels(scene);
-    turnTextObj = scene.add.text(110, 212, '', { fontSize: '13px', fontStyle: 'bold', padding: { x: 8, y: 4 }, backgroundColor: '#111' }).setOrigin(0.5);
+    turnTextObj = scene.add.text(110, 212, '', { fontSize: '12px', fontStyle: 'bold', padding: { x: 8, y: 4 }, backgroundColor: '#111' }).setOrigin(0.5);
     createButton(scene, 110, 245, 150, 28, 0x4a5568, 'ЛОГ БОЯ', () => openBattleLogViewer(scene));
 
     const finData = isMyTurn
@@ -115,7 +116,6 @@ function create() {
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
 
-            // Запрет проводить хардкор-приёмы и удары оружием через активные конструкции на ринге
             const isWeaponOrHardcore = (playedData.cardCategory === 'Hardcore') || (playedData.hcType === 'Weapon');
             if (stagedRingHazards.length > 0 && isWeaponOrHardcore) {
                 showNotification(scene, 'Хардкор-приёмы и удары оружием нельзя проводить через конструкции!');
@@ -124,7 +124,6 @@ function create() {
                 return;
             }
 
-            // 1. Выкладываем Оружие или Hazard с руки -> уходит в Зону эффектов без боя
             if (!obj.isEffectZoneItem && playedData.cardCategory === 'Hardcore' && (playedData.hcType === 'Weapon' || playedData.hcType === 'Hazard')) {
                 playerHand.splice(obj.handIndex, 1);
                 renderPlayerHand(); syncGameState();
@@ -132,14 +131,12 @@ function create() {
                 return;
             }
 
-            // 2. Перетягиваем активный Hazard из Зоны эффектов на ринг -> добавляем в "башню"
             if (obj.isEffectZoneItem && playedData.hcType === 'Hazard') {
                 stageHazardOntoRing(playedData.uid, true);
                 addCardToRing(createCardVisual(scene, 512, 370, playedData, false));
                 return;
             }
 
-            // 3. Атакуем Оружием из Зоны эффектов
             if (obj.isEffectZoneItem && playedData.hcType === 'Weapon') {
                 renderEffectZone();
                 const launchWeaponAttack = (chosenTarget) => {
@@ -152,7 +149,6 @@ function create() {
                 return;
             }
 
-            // 4. Обычные приёмы, грязные приёмы, финишёры и BMF
             if (obj.isFinisherSlot) { obj.x = 110; obj.y = 690; obj.setVisible(false); }
             else if (obj.isBmfSlot) { obj.destroy(); }
             else if (obj.handIndex !== undefined) { playerHand.splice(obj.handIndex, 1); renderPlayerHand(); }
@@ -175,10 +171,10 @@ function create() {
 
 function finishMyTurn() {
     resolveStagedHazardsAfterAttack(false, true);
-    clearRingToDiscard(); resetTurnStyleCounts(); consecutiveChairHits = 0;
+    clearRingToDiscard(); resetTurnStyleCounts(); resetSuplexChain(); consecutiveChairHits = 0;
     isMyTurn = false; canAttemptPin = false;
     pinAttemptedThisTurn = false; canAttemptFinisherPin = false; canAttemptSuperPin = false;
-    updateAllUI(); addBattleLog('Ты завершил ход');
+    renderPlayerHand(); updateAllUI(); addBattleLog('Ты завершил ход');
     showNotification(gameScene, 'Ход передан сопернику');
     sendNetworkData({ type: 'END_TURN' });
 }
