@@ -46,7 +46,13 @@ function attemptPinfall(pinType = 'normal') {
     if (pinType === 'super') { if (!canAttemptSuperPin) return; canAttemptSuperPin = false; }
     else if (pinType === 'enhanced') { if (!canAttemptFinisherPin) return; canAttemptFinisherPin = false; }
     else { if (!canAttemptPin || pinAttemptedThisTurn) return; canAttemptPin = false; pinAttemptedThisTurn = true; }
+
+    if (typeof resetSuplexChain === 'function') {
+        resetSuplexChain();
+        renderPlayerHand();
+    }
     updatePinButtons();
+    updateTurnIndicator();
 
     const r = rollD20WithPenalty(playerState);
     const oppFat = getFatigue(opponentState);
