@@ -2,6 +2,7 @@ let mqttClient = null;
 let roomTopic = '';
 let myClientId = 'player_' + Math.random().toString(36).substring(2, 9);
 let isConnectedToMatch = false;
+let isRoomHost = false;
 let isMyTurn = false;
 let gameScene = null;
 let isGameLaunched = false;
@@ -35,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-create-room').addEventListener('click', () => {
         if (typeof mqtt === 'undefined') { statusMsg.innerText = 'Сеть не загрузилась. Проверь интернет.'; return; }
         if (mqttClient) mqttClient.end(true);
-        isMyTurn = true; isConnectedToMatch = false; isGameLaunched = false;
+        isRoomHost = true; isMyTurn = false; isConnectedToMatch = false; isGameLaunched = false;
 
         const roomId = generateShortRoomId();
         roomTopic = 'wcg_game_room_v1/' + roomId;
@@ -61,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof mqtt === 'undefined') { statusMsg.innerText = 'Сеть не загрузилась.'; return; }
 
         if (mqttClient) mqttClient.end(true);
-        isMyTurn = false; isConnectedToMatch = false; isGameLaunched = false;
+        isRoomHost = false; isMyTurn = false; isConnectedToMatch = false; isGameLaunched = false;
         roomTopic = 'wcg_game_room_v1/' + targetId;
         statusMsg.innerText = 'Подключение к комнате ' + targetId + '...';
 
@@ -82,10 +83,10 @@ function handleIncomingMessage(rawMessage, statusMsg) {
     if (!packet || packet.senderId === myClientId) return;
     const data = packet.payload;
 
-    if (data.type === 'HANDSHAKE_JOIN' && isMyTurn && !isConnectedToMatch) {
+    if (data.type === 'HANDSHAKE_JOIN' && isRoomHost && !isConnectedToMatch) {
         isConnectedToMatch = true; sendNetworkData({ type: 'HANDSHAKE_ACCEPT' }); safeLaunchGame(statusMsg); return;
     }
-    if (data.type === 'HANDSHAKE_ACCEPT' && !isMyTurn && !isConnectedToMatch) {
+    if (data.type === 'HANDSHAKE_ACCEPT' && !isRoomHost && !isConnectedToMatch) {
         isConnectedToMatch = true; safeLaunchGame(statusMsg); return;
     }
     if (!gameScene) return;
@@ -93,6 +94,8 @@ function handleIncomingMessage(rawMessage, statusMsg) {
     if (data.type === 'STYLE_SELECTED') {
         opponentCharacterData = data.charData; opponentStyleSelected = true;
         if (myStyleSelected) closeStyleSelectionModal();
+    } else if (data.type === 'CHAIN_WRESTLING_CHOICE') {
+        handleOpponentChainChoice(data.count, data.discardedCards);
     } else if (data.type === 'DEPLOY_EFFECT_ITEM') {
         deployCardToEffectZone(data.item, false);
     } else if (data.type === 'STAGE_HAZARD') {
