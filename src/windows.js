@@ -38,7 +38,7 @@ function closeStyleSelectionModal() {
     renderPlayerHand();
     updateAllUI();
     addBattleLog(`Стили выбраны: Ты [${myCharacterData.styleName}] vs Соперник [${opponentCharacterData.styleName}]`, false);
-    showNotification(gameScene, isMyTurn ? 'МАТЧ НАЧАЛСЯ! ТВОЙ ХОД!' : 'МАТЧ НАЧАЛСЯ! ХОД СОПЕРНИКА...');
+    startChainWrestlingPhase();
 }
 
 function openBattleLogViewer(scene) {
@@ -100,37 +100,22 @@ function openDiscardViewer(scene) {
             const baseX = 160 + col * 115;
             const baseY = 180 + row * 145;
             const cObj = createCardVisual(scene, baseX, baseY, cData, false);
-            cObj.baseX = baseX;
-            cObj.baseY = baseY;
-            cObj.row = row;
+            cObj.baseX = baseX; cObj.baseY = baseY; cObj.row = row;
             cObj.setInteractive({ useHandCursor: true });
 
             cObj.on('pointerover', () => {
                 discVisuals.forEach((item, i) => {
                     if (!item || !item.active) return;
                     scene.tweens.killTweensOf(item);
-                    if (i === idx) {
-                        overlay.bringToTop(item);
-                        scene.tweens.add({ targets: item, x: item.baseX, y: item.baseY - 14, scaleX: 1.24, scaleY: 1.24, duration: 120, ease: 'Power2' });
-                    } else if (item.row === row) {
-                        const offset = i < idx ? -22 : 22;
-                        scene.tweens.add({ targets: item, x: item.baseX + offset, y: item.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
-                    } else {
-                        scene.tweens.add({ targets: item, x: item.baseX, y: item.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
-                    }
+                    if (i === idx) { overlay.bringToTop(item); scene.tweens.add({ targets: item, x: item.baseX, y: item.baseY - 14, scaleX: 1.24, scaleY: 1.24, duration: 120, ease: 'Power2' }); }
+                    else if (item.row === row) { scene.tweens.add({ targets: item, x: item.baseX + (i < idx ? -22 : 22), y: item.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' }); }
+                    else { scene.tweens.add({ targets: item, x: item.baseX, y: item.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' }); }
                 });
             });
-
             cObj.on('pointerout', () => {
-                discVisuals.forEach(item => {
-                    if (!item || !item.active) return;
-                    scene.tweens.killTweensOf(item);
-                    scene.tweens.add({ targets: item, x: item.baseX, y: item.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' });
-                });
+                discVisuals.forEach(item => { if (item && item.active) { scene.tweens.killTweensOf(item); scene.tweens.add({ targets: item, x: item.baseX, y: item.baseY, scaleX: 1, scaleY: 1, duration: 120, ease: 'Power2' }); } });
             });
-
-            overlay.add(cObj);
-            discVisuals.push(cObj);
+            overlay.add(cObj); discVisuals.push(cObj);
         });
     }
     overlay.add(createButton(scene, 512, 700, 180, 44, 0xc77d1e, 'ЗАКРЫТЬ', () => overlay.destroy()));
