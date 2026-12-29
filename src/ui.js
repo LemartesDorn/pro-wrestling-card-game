@@ -18,6 +18,11 @@ function updateTurnIndicator() {
         turnTextObj.setFill('#ffeb3b');
         return;
     }
+    if (isMyTurn && suplexChainCount > 0) {
+        turnTextObj.setText(`ТВОЙ ХОД | СУПЛЕКСЫ: x${suplexChainCount} (+${suplexChainCount})`);
+        turnTextObj.setFill('#00ffcc');
+        return;
+    }
     turnTextObj.setText(isMyTurn ? 'СЕЙЧАС ТВОЙ ХОД' : 'ХОД СОПЕРНИКА...');
     turnTextObj.setFill(isMyTurn ? '#00ff66' : '#ff5555');
 }
@@ -52,14 +57,15 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     const c = scene.add.container(x, y).setSize(95, 125);
     c.cardData = data;
     const isUsable = canWrestlerUseMove(myCharacterData, data);
+    const isChainReady = isDraggable && isUsable && (suplexChainCount > 0) && isSuplexCard(data);
 
     const fillCol = isUsable ? (data.color || 0x555555) : 0x2a2a32;
-    const borderCol = isUsable ? 0xffffff : 0x666670;
+    const borderCol = isChainReady ? 0x00ffcc : (isUsable ? 0xffffff : 0x666670);
     const titleCol = isUsable ? '#ffffff' : '#9999a3';
-    const statCol = isUsable ? '#ffeb3b' : '#9e9548';
+    const statCol = isChainReady ? '#00ffcc' : (isUsable ? '#ffeb3b' : '#9e9548');
 
     const bg = scene.add.graphics()
-        .fillStyle(fillCol, 1).lineStyle(2, borderCol, 1)
+        .fillStyle(fillCol, 1).lineStyle(isChainReady ? 3 : 2, borderCol, 1)
         .fillRoundedRect(-47, -62, 95, 125, 6).strokeRoundedRect(-47, -62, 95, 125, 6);
 
     const titleText = data.cardCategory === 'Character' ? (data.styleName || data.name) : data.name;
@@ -72,12 +78,13 @@ function createCardVisual(scene, x, y, data, isDraggable) {
     } else if (data.damage !== undefined) {
         const styleTag = data.style ? ` [${data.style}]` : '';
         const usesStr = data.uses !== undefined ? ` (${data.currentUses !== undefined ? data.currentUses : data.uses})` : '';
-        mid = `DMG: ${data.damage}${styleTag}${usesStr}\n[${data.target || '-'}]`;
+        const chainTag = isChainReady ? ` (+${suplexChainCount})` : '';
+        mid = `DMG: ${data.damage}${chainTag}${styleTag}${usesStr}\n[${data.target || '-'}]`;
     }
 
     const stats = scene.add.text(0, 8, mid, { fontSize: '10px', fill: statCol, fontStyle: 'bold', align: 'center', wordWrap: { width: 86 } }).setOrigin(0.5);
-    const typeLabel = data.cardCategory === 'Character' ? (data.ownerLabel || 'Character') : (data.hcType ? data.hcType : (isUsable ? `${data.cardCategory || ''}` : 'ЧУЖОЙ СТИЛЬ'));
-    const type = scene.add.text(0, 46, typeLabel, { fontSize: '9px', fill: isUsable ? '#ddd' : '#d9534f' }).setOrigin(0.5);
+    const typeLabel = data.cardCategory === 'Character' ? (data.ownerLabel || 'Character') : (isChainReady ? 'ЦЕПОЧКА!' : (data.hcType ? data.hcType : (isUsable ? `${data.cardCategory || ''}` : 'ЧУЖОЙ СТИЛЬ')));
+    const type = scene.add.text(0, 46, typeLabel, { fontSize: '9px', fill: isChainReady ? '#00ffcc' : (isUsable ? '#ddd' : '#d9534f') }).setOrigin(0.5);
     c.add(new Array(bg, title, stats, type));
 
     const allowDrag = isDraggable && isUsable;
