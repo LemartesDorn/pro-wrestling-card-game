@@ -18,6 +18,11 @@ function updateTurnIndicator() {
         turnTextObj.setFill('#ffeb3b');
         return;
     }
+    if (typeof chainWrestlingActive !== 'undefined' && chainWrestlingActive) {
+        turnTextObj.setText('ЧЕЙН-РЕСТЛИНГ...');
+        turnTextObj.setFill('#ffeb3b');
+        return;
+    }
     if (isMyTurn && suplexChainCount > 0) {
         turnTextObj.setText(`ТВОЙ ХОД | СУПЛЕКСЫ: x${suplexChainCount} (+${suplexChainCount})`);
         turnTextObj.setFill('#00ffcc');
