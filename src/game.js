@@ -72,7 +72,8 @@ function create() {
     turnTextObj = scene.add.text(110, 212, '', { fontSize: '12px', fontStyle: 'bold', padding: { x: 8, y: 4 }, backgroundColor: '#111' }).setOrigin(0.5);
     createButton(scene, 110, 245, 150, 28, 0x4a5568, 'ЛОГ БОЯ', () => openBattleLogViewer(scene));
 
-    const finData = isMyTurn
+    // Хосту комнаты назначаем болевой финишёр, Гостю — ударный
+    const finData = isRoomHost
         ? { name: 'Anaconda Vise (Sub)', damage: 2, target: 'head, arms', type: 'submission', isSubmission: true }
         : { name: 'Curb Stomp', damage: 10, target: 'head' };
     playerFinisherCardObj = createCardVisual(scene, 110, 690, { ...finData, cardCategory: 'Finisher', color: 0x9b5de5 }, true);
@@ -88,12 +89,12 @@ function create() {
     pinButtonObj.setVisible(false);
 
     createButton(scene, 910, 645, 180, 40, 0x25465c, 'ВЗЯТЬ ХАРДКОР (-2 КАРТЫ)', () => {
-        if (!isMyTurn || pendingAttackCard || activeSubmission || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя взять карту!');
+        if (!isMyTurn || pendingAttackCard || activeSubmission || chainWrestlingActive || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя взять карту!');
         drawHardcoreCardWithCost();
     });
 
     createButton(scene, 910, 705, 180, 46, 0x2e7d32, 'ЗАВЕРШИТЬ ХОД', () => {
-        if (!isMyTurn || pendingAttackCard || activeSubmission || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя завершить ход!');
+        if (!isMyTurn || pendingAttackCard || activeSubmission || chainWrestlingActive || !myStyleSelected || !opponentStyleSelected) return showNotification(scene, 'Сейчас нельзя завершить ход!');
         finishMyTurn();
     });
 
@@ -105,14 +106,14 @@ function create() {
     openStyleSelectionModal(scene);
 
     scene.input.on('drag', (p, obj, x, y) => {
-        if (!isMyTurn || pendingAttackCard || activeSubmission || !myStyleSelected || !opponentStyleSelected || !p.leftButtonDown()) return;
+        if (!isMyTurn || pendingAttackCard || activeSubmission || chainWrestlingActive || !myStyleSelected || !opponentStyleSelected || !p.leftButtonDown()) return;
         scene.tweens.killTweensOf(obj);
         obj.setScale(1); obj.x = x; obj.y = y;
         scene.children.bringToTop(obj);
     });
 
     scene.input.on('dragend', (p, obj) => {
-        if (!isMyTurn || pendingAttackCard || activeSubmission) return;
+        if (!isMyTurn || pendingAttackCard || activeSubmission || chainWrestlingActive) return;
         if (Phaser.Geom.Rectangle.Contains(ringZone, obj.x, obj.y)) {
             const playedData = obj.cardData;
 
