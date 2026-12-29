@@ -37,6 +37,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     const isFinisher = cardData.cardCategory === 'Finisher';
     const isWeaponHit = cardData.hcType === 'Weapon';
     const hazardCount = Number(cardData.usedHazardCount) || 0;
+    const chainBonus = Number(cardData.suplexChainBonus) || 0;
 
     if (wasBlocked) {
         pendingAttackCard = null; consecutiveChairHits = 0; resetSuplexChain();
@@ -50,7 +51,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
     if (isSuplexCard(cardData)) {
         suplexChainCount += 1;
         renderPlayerHand();
-        if (suplexChainCount > 1) showNotification(gameScene, `Серия суплексов (${suplexChainCount})! Следующий суплекс: +${suplexChainCount} урона и не блокируется!`);
+        if (suplexChainCount > 1) showNotification(gameScene, `Серия суплексов (${suplexChainCount})! Следующий: +${suplexChainCount} урона и моментума!`);
     } else {
         resetSuplexChain();
     }
@@ -73,7 +74,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
 
     if (isFinisher) { playerState.momentum = 0; opponentState.momentum = 0; }
     else {
-        const extraMom = (Number(cardData.bonusMomentum) || 0) + hazardCount;
+        const extraMom = (Number(cardData.bonusMomentum) || 0) + hazardCount + chainBonus;
         playerState.momentum = Math.min(10, playerState.momentum + 1 + extraMom);
         if (opponentState.momentum < 10) opponentState.momentum = Math.max(0, opponentState.momentum - (1 + hazardCount));
     }
@@ -93,7 +94,7 @@ function resolveAttackOnAttackerSide(cardData, wasBlocked) {
 
     const notes = new Array();
     if (cardData.hazardDmgBonus > 0) notes.push(`+${cardData.hazardDmgBonus} от Hazard`);
-    if (cardData.suplexChainBonus > 0) notes.push(`+${cardData.suplexChainBonus} от цепочки`);
+    if (chainBonus > 0) notes.push(`+${chainBonus} от цепочки`);
     const noteStr = notes.length > 0 ? ` (вкл. ${notes.join(', ')})` : '';
 
     targets.forEach(part => applyDamageToPart(opponentState, part, baseDmg, noteStr));
