@@ -111,8 +111,11 @@ function handleIncomingMessage(rawMessage, statusMsg) {
     } else if (data.type === 'ATTACK_DECLARED') {
         playCardShowcaseAnimation(gameScene, data.cardData, () => {
             addCardToRing(createCardVisual(gameScene, 512, 370, data.cardData, false));
-            if (data.cardData.cardCategory === 'Move' || data.cardData.cardCategory === 'Hardcore') {
+            const needsDefense = (data.cardData.cardCategory === 'Move' || data.cardData.cardCategory === 'Hardcore') && !data.cardData.unblockableSuplex;
+            if (needsDefense) {
                 openDefenseModal(gameScene, data.cardData);
+            } else if (data.cardData.unblockableSuplex) {
+                showNotification(gameScene, `Серия суплексов (+${data.cardData.suplexChainBonus})! Защититься сбросом нельзя!`);
             }
         });
     } else if (data.type === 'BMF_DISCARD_HAND') {
@@ -140,7 +143,7 @@ function handleIncomingMessage(rawMessage, statusMsg) {
         if (data.discardPile) { discardPileData = data.discardPile; updateDiscardText(); }
         updateAllUI();
     } else if (data.type === 'END_TURN') {
-        clearRingToDiscard(); resetTurnStyleCounts(); consecutiveChairHits = 0;
+        clearRingToDiscard(); resetTurnStyleCounts(); resetSuplexChain(); consecutiveChairHits = 0;
         isMyTurn = true; canAttemptPin = false;
         pinAttemptedThisTurn = false; canAttemptFinisherPin = false; canAttemptSuperPin = false;
         drawMovesToFive(); updateAllUI();
